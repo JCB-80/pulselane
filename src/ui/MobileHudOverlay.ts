@@ -68,6 +68,10 @@ export interface HudCallbacks {
   onPlayAgain: () => void;
 }
 
+/** Keeps a gem amount and its icon on one line inside wrapping shop copy. */
+const keepGems = (text: string) => text.replace(/(\+\s*)?(\d[\d,]*)\s*💎/g,
+  (_all, plus: string | undefined, amount: string) => `<span class="nb-nowrap">${plus ? '+' : ''}${amount}💎</span>`);
+
 export class MobileHudOverlay {
   private selectedMode: GameModeId = 'STAGE_TOUR';
   private selectedTrackId: string = BUILTIN_TRACKS[0].id;
@@ -858,9 +862,9 @@ export class MobileHudOverlay {
                 : '';
             return `
               <div class="nb-shop-row ${p.kind === 'VIP_PASS' || p.kind === 'SEASON_PASS' ? 'vip' : ''}">
-                <div>
-                  <div style="font-size:12px;font-weight:900;">${lp.title} ${badgeHtml}</div>
-                  <div style="font-size:10px;color:#cbd5e1;margin-top:2px;">${lp.desc}</div>
+                <div class="nb-shop-info">
+                  <div class="nb-shop-name"><span>${keepGems(lp.title)}</span>${badgeHtml}</div>
+                  <div class="nb-shop-desc">${keepGems(lp.desc)}</div>
                 </div>
                 <button class="nb-btn nb-buy-pill ${p.kind === 'VIP_PASS' || p.kind === 'SEASON_PASS' ? 'gold' : ''}" data-buy-iap="${p.sku}" ${ownedPass || !window.AndroidBilling ? 'disabled style="opacity:0.65;"' : ''}>
                   ${ownedPass ? pick('보유 중', 'Owned', '所持済') : window.AndroidBilling ? fmtPrice(p.priceLabel) : pick('앱 전용','In app','アプリ限定')}
@@ -916,9 +920,27 @@ export class MobileHudOverlay {
 
   private renderSkinModal(): void {
     const save = this.storage.getSave();
+    const ballSkinsHtml = `
+      <div class="nb-studio-sub">${pick('하이웨이 · 볼 스킨', 'Highway · Ball Skins', 'ハイウェイ・ボールスキン')}</div>
+      <div class="nb-skin-grid">
+        ${BALL_SKINS.map((sk) => {
+          const owned = save.unlockedSkins.includes(sk.id);
+          const eq = save.equippedSkin === sk.id;
+          const hex = '#' + sk.color.toString(16).padStart(6, '0');
+          return `
+            <button class="nb-btn nb-skin-item ${eq ? 'equipped' : ''}" data-skin="${sk.id}" data-price="${sk.priceGems}">
+              <div class="nb-swatch" style="background:${hex};color:${hex};"></div>
+              <div style="font-size:12px;font-weight:800;">${sk.name}</div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:3px;">
+                ${eq ? pick('장착 중', 'Equipped', '装備中') : owned ? pick('장착하기', 'Equip', '装備する') : pick(`${sk.priceGems}젬 구매`, `Buy · ${sk.priceGems} 💎`, `${sk.priceGems}ジェム`)}
+              </div>
+            </button>
+          `;
+        }).join('')}
+      </div>`;
     const tabBody =
       this.decorTab === 'DECORS'
-        ? '<div class="nb-decors"></div>'
+        ? `<div class="nb-decors"></div>${ballSkinsHtml}`
         : this.decorTab === 'NOTES'
           ? `<div style="font-size:11px;font-weight:800;color:#38bdf8;">${pick('프리미엄 네온 바 모양 7종 (내려오는 노트 실루엣 즉시 변경!)', '7 Premium Neon Bar Shapes (Instant silhouette swap!)', 'プレミアムノーツ形状 7種 (落下バーの形を即時変更！)')}</div>
              <div style="display:flex;flex-direction:column;gap:6px;">
@@ -988,26 +1010,9 @@ export class MobileHudOverlay {
                        <div style="font-size:10px;color:#94a3b8;margin-top:2px;">${ls.desc}</div>
                      </div>
                      <button class="nb-btn nb-buy-pill ${eq ? 'gold' : ''}" data-hsound="${sp.id}">
-                       ${eq ? pick('적용 중', 'Active', '適用中') : owned ? pick('적용하기', 'Apply', '適用する') : `${icon('gem')} ${sp.priceGems}`}
+                       ${eq ? pick('적용 중', 'Active', '適用中') : owned ? pick('적용하기', 'Apply', '適用する') : pick(`${sp.priceGems}젬 구매`, `Buy · ${sp.priceGems} 💎`, `${sp.priceGems}ジェム`)}
                      </button>
                    </div>
-                 `;
-               }).join('')}
-             </div>
-             <div style="font-size:11px;font-weight:800;color:#94a3b8;margin-top:6px;">${pick('하이웨이 컬러 테마', 'Highway Color Themes', 'カラーテーマ')}</div>
-             <div class="nb-skin-grid">
-               ${BALL_SKINS.map((sk) => {
-                 const owned = save.unlockedSkins.includes(sk.id);
-                 const eq = save.equippedSkin === sk.id;
-                 const hex = '#' + sk.color.toString(16).padStart(6, '0');
-                 return `
-                   <button class="nb-btn nb-skin-item ${eq ? 'equipped' : ''}" data-skin="${sk.id}" data-price="${sk.priceGems}">
-                     <div class="nb-swatch" style="background:${hex};color:${hex};"></div>
-                     <div style="font-size:12px;font-weight:800;">${sk.name}</div>
-                     <div style="font-size:11px;color:#94a3b8;margin-top:3px;">
-                       ${eq ? pick('장착 중', 'Equipped', '装備中') : owned ? pick('장착하기', 'Equip', '装備する') : `${icon('gem')} ${sk.priceGems}`}
-                     </div>
-                   </button>
                  `;
                }).join('')}
              </div>`;
@@ -1314,7 +1319,7 @@ export class MobileHudOverlay {
         </div>
         <div id="nb-res-score-roll" style="font-size:40px;font-weight:900;letter-spacing:0.5px;background:linear-gradient(90deg,#ffffff,#67e8f9,#fde047);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 14px rgba(56,189,248,0.55));">0</div>
         <div class="nb-res-pills">
-          <span class="nb-res-pill" id="nb-season-result">${res.settlement?'정산 중':res.cleared?'개인 기록':'보상 없음'}</span>
+          <span class="nb-res-pill" id="nb-season-result">${res.settlement?'정산 중':res.cleared?'개인 기록':res.gemsEarned>0?'기본 참여 보상':'보상 없음'}</span>
           <span class="nb-res-pill" style="color:#f472b6;border-color:rgba(244,114,182,0.5);">🔥 ${res.maxCombo} COMBO</span>
           <span class="nb-res-pill" style="color:#67e8f9;border-color:rgba(34,211,238,0.5);">🎯 ${accPct}%</span>
           <span class="nb-res-pill" style="color:#6ee7b7;border-color:rgba(52,211,153,0.55);background:rgba(16,185,129,0.22);">💎 +${res.gemsEarned}</span>

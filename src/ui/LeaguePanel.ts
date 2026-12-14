@@ -26,14 +26,15 @@ export function leaguePanel(root:HTMLElement, s:ServerRankSnapshot|null, track:T
       ${s?`<section class="nb-league-hero">
         <div><small>${s.locked?'시즌 정산 중 · 연습만 가능':date+' 23시 정산 · 한국 시각'}</small>
         <strong>${TIERS[s.tier]} · ${s.highest?number(s.rank)+'위':'첫 완주 전'}</strong>
-        <span>최고 ${level(s.highest)}단계 · ${number(s.rating)}점${s.lastRank?' · 지난 순위 '+number(s.lastRank)+'위':''}</span></div>
+        <span>${s.highest?'최고 '+level(s.highest)+'단계':'최고 기록 없음'} · ${number(s.rating)}점${s.lastRank?' · 지난 순위 '+number(s.lastRank)+'위':''}</span></div>
         <div><strong>${number(s.coins)}</strong><small>보유 코인</small></div>
       </section>
       <div class="nb-league-brief">오늘의 추천 ${s.picks.map(n=>level(n)+'단계').join(' · ')} <b>첫 완주 ×1.5</b></div>
       <div class="nb-league-brief">${stage>s.highest+1?'시즌 '+level(s.highest+1)+'단계부터 순서대로 완주하세요':
         level(stage)+'단계 · 오늘 '+(next-1)+'회 완주 · 다음 기본 보상 '+number(reward(stage,next,'clear',featured))+' 코인'}</div>
       <div class="nb-league-list">
-        ${s.top.map((row,i)=>`<div class="${row.me?'me':''}"><b>${i+1}</b><span data-name="${i}"></span><small>${TIERS[row.tier]}</small><strong>${number(row.rating)}</strong></div>`).join('')}
+        ${s.top.map((row,i)=>`<div class="${row.me?'me':''}"><b>${i+1}</b><span data-name="${i}"></span><small>${TIERS[row.tier]}</small><strong>${number(row.rating)}</strong></div>`).join('')
+          || '<p class="nb-league-empty">아직 랭킹 기록이 없습니다.<br>첫 랭커에 도전해 보세요!</p>'}
       </div>
       <details><summary>순위와 보상 기준</summary>
         <p>계급 순으로 정렬하고, 같은 계급에서는 최고 단계 × 2,000에 보유 코인을 더해 비교합니다. 동점이면 풀콤보 곡 수, 먼저 달성한 시각 순입니다.</p>

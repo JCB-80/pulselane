@@ -28,6 +28,10 @@
 .nb-league-list span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .nb-league-list small { color:#bcd1ed; font-size:10px; }
 .nb-league-list strong { text-align:right; min-width:44px; color:#a7f3ff; }
+.nb-league .nb-league-empty {
+  margin:0; padding:20px 12px; text-align:center; color:#bccfe7;
+  font-size:12px; font-weight:700; line-height:1.6; border-bottom:none;
+}
 .nb-league details,.nb-offers { background:#0b1425; border-radius:12px; text-align:left; padding:11px; font-size:12px; }
 .nb-league summary { font-weight:800; cursor:pointer; }
 .nb-offers strong { display:block; color:#ffdc94; font-size:14px; }
@@ -44,8 +48,10 @@
 .nb-life-meter i { display:block; height:100%; background:#ff937f; transform-origin:left; }
 .nb-life-info,.nb-life-stage { font-size:13px; font-weight:750; line-height:1.5; }
 .nb-life-info { color:#f9d790; }
-.nb-life-actions { display:grid; gap:6px; }
-.nb-life-actions small { color:#fec8c1; margin-bottom:5px; }
+.nb-life-actions { display:grid; gap:12px; }
+.nb-life-option { display:grid; gap:6px; justify-items:stretch; }
+.nb-life-option+.nb-life-option { padding-top:10px; border-top:1px solid #ffffff14; }
+.nb-life-option small { color:#fec8c1; font-size:11px; font-weight:700; line-height:1.35; }
 .nb-chance { display:grid; place-items:center; gap:6px; }
 .nb-chance strong { font-size:24px; }
 .nb-chance span { color:#d0e8fe; font-size:14px; }
