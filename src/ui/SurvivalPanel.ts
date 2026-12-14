@@ -71,6 +71,8 @@ export function survivalPanel(root:HTMLElement,view:ReviveView) {
   };
   countdown();
   const add=(method:Payment|'ticket',label:string,allowed:boolean,hint='')=>{
+    const row=document.createElement('div');
+    row.className='nb-life-option';
     const btn=document.createElement('button');
     btn.className='nb-btn '+(method==='coin'?'nb-play-btn':'nb-sec-btn');
     btn.id='nb-revive-'+method;
@@ -88,12 +90,13 @@ export function survivalPanel(root:HTMLElement,view:ReviveView) {
       info.textContent='부활 미확인 · 서버 잔액을 다시 확인해 주세요.';
       countdown();
     };
-    actions.append(btn);
+    row.append(btn);
     if(hint){
       const small=document.createElement('small');
       small.textContent=hint;
-      actions.append(small);
+      row.append(small);
     }
+    actions.append(row);
   };
   if(view.turn>3){info.textContent='이번 판의 부활 기회를 모두 사용했습니다.';return;}
   if(!view.preview){
@@ -109,7 +112,7 @@ export function survivalPanel(root:HTMLElement,view:ReviveView) {
       const o=q.options[method];
       if(method!=='coin' && !o.allowed)continue;
       const change=o.tier<q.tier?' · '+TIERS[o.tier]+' 강등 예상':'';
-      const hint=o.allowed?'잔액 '+o.coins.toLocaleString()+' · 예상 '+o.rank+'위'+change:'코인 부족';
+      const hint=o.allowed?'부활 후 잔액 '+o.coins.toLocaleString()+' · 예상 '+o.rank+'위'+change:'코인 부족';
       const label=method==='vip'?'VIP 무료 부활':(method==='ad'?'광고 보상 적용':'부활')+' · '+o.cost.toLocaleString()+' 코인';
       add(method,label,o.allowed,hint);
     }
