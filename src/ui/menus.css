@@ -1,0 +1,204 @@
+/* Fixed metal faceplate with one moving surface for the menu contents. */
+#hud-root {
+  --key-face:linear-gradient(180deg,#41516c,#2b3954 12%,#1c2841 94%,#25314b);
+  --ink:#eff5ff; --sub:#b6c7de;
+  font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+}
+.nb-modal-bg:not(.nb-login) {
+  padding:max(11px,env(safe-area-inset-top)) 10px max(17px,env(safe-area-inset-bottom));
+  background:#020612d9; backdrop-filter:blur(13px);
+}
+.nb-modal-bg .nb-card.nb-panel {
+  flex:0 1 auto; min-height:0; max-height:100%; width:100%; max-width:416px;
+  overflow:hidden; padding:0; gap:0;
+  --pad:clamp(12px,3.9vw,18px);
+  background:linear-gradient(150deg,#14223b,#0d1628 43%,#0a1020);
+  border:1px solid #50617c; border-radius:22px;
+  box-shadow:inset 0 1px #c2ddff42,0 5px #050914,0 20px 44px #0006;
+  color:var(--ink); letter-spacing:-.22px; text-align:left;
+}
+.nb-menu-head,.nb-menu-value,.nb-profile-id,.nb-name-row,.nb-primary,.nb-menu-key {
+  display:flex; gap:8px; align-items:center;
+}
+.nb-menu-head {
+  padding:12px var(--pad) 14px; background:linear-gradient(166deg,#28365390,#142036 87%);
+  border-bottom:1px solid #9bc9ff20;
+}
+.nb-menu-head h3,.nb-studio .nb-menu-head h3 {
+  margin-right:auto; line-height:1.25; font-size:clamp(17px,5vw,20px);
+  font-weight:850; letter-spacing:-.7px; gap:9px;
+}
+.nb-menu-head h3 span {white-space:nowrap}
+.nb-menu-head h3 .nb-icon {width:22px;height:22px;color:var(--ice)}
+.nb-menu-value {
+  gap:4px; font-weight:800; font-size:13px; color:#e1f7ff; white-space:nowrap;
+  border-radius:9px; background:#070f20bd; padding:6px 9px; box-shadow:inset 0 1px 2px #020718b3,0 1px #ffffff1f;
+}
+.nb-menu-head .nb-menu-key,.nb-menu-head #nb-close-studio {
+  flex:none; justify-content:center; width:38px; height:36px; border-radius:11px;
+  background:var(--key-face); padding:0; color:#dfecff; --depth:2px;
+}
+.nb-menu-key .nb-icon { width:18px; height:18px; }
+.nb-menu-key:disabled .nb-icon { animation:nb-disc-spin .8s linear infinite; }
+.nb-menu-body {
+  display:flex; flex-direction:column; flex:1 1 auto; min-height:0;
+  gap:12px; overflow-y:auto; overflow-x:hidden; padding:var(--pad) var(--pad) calc(var(--pad) + 5px);
+  touch-action:pan-y; overscroll-behavior:contain; scroll-padding:10px; scrollbar-width:thin;
+  scrollbar-color:#587190 transparent;
+}
+.nb-menu-body>* {flex-shrink:0; min-width:0}
+.nb-menu-body .nb-btn,.nb-life .nb-btn {font-size:13px; letter-spacing:-.2px; font-weight:750}
+.nb-menu-body .nb-btn.nb-primary,.nb-menu-body #nb-nick-save {
+  justify-content:center; gap:8px; border-radius:12px; min-height:44px;
+  color:#051f32; font-size:14px; font-weight:850; letter-spacing:-.35px;
+  background:linear-gradient(#c3fbff,#87eeff 13%,#47c9f3 84%,#56dbfd);
+  --lip:#13638b; --bed:#041427; --light:#fff; --bloom:#39cfff25;
+  text-shadow:0 1px #dfffff66;
+}
+.nb-menu-body .nb-primary .nb-icon {width:15px; height:15px; filter:none}
+.nb-panel :is(input:not([type=range]),select) {
+  width:100%; min-width:0; height:42px; color-scheme:dark; font:inherit; font-size:15px;
+  font-weight:700; font-variant-numeric:tabular-nums; color:#f4f9ff; border:1px solid #3c4c69;
+  background:#060e1e; box-shadow:inset 0 3px 6px #02060d99,0 1px #d3ecff20;
+  border-radius:9px; padding:0 10px; user-select:text; outline:none;
+}
+.nb-panel :is(input:not([type=range]),select):focus {border-color:var(--ice); box-shadow:0 0 0 2px #6eeaff24}
+.nb-insignia {display:block; flex:none; filter:drop-shadow(0 4px 5px #0008)}
+.nb-ranking-key>.nb-insignia {width:38px; height:34px}
+.nb-inventory .nb-icon {width:17px; height:17px}
+.nb-lobby :is(.nb-pills,.nb-dock-row) .nb-btn {background:var(--key-face);letter-spacing:-.2px}
+.nb-studio-tabs,.nb-cal-keys {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px;}
+.nb-studio-tabs {padding:12px var(--pad) 0}
+.nb-studio-tabs .nb-btn.nb-tab {min-height:36px;font-size:13px;}
+.nb-menu-body .nb-shop-row {
+  border-radius:13px; background:#17243a; box-shadow:inset 0 1px #ebf7ff0d;
+  padding:12px 10px; border:1px solid #52658448; gap:8px;
+}
+.nb-menu-body .nb-shop-row.vip {border-color:#7399a9;background:linear-gradient(112deg,#174055,#172942)}
+.nb-menu-body .nb-shop-name,.nb-menu-body .nb-decor-item strong {font-size:13px;line-height:1.35; font-weight:750}
+.nb-menu-body .nb-shop-desc,.nb-menu-body .nb-decor-item p {font-size:11.5px;line-height:1.5;color:var(--sub)}
+.nb-menu-body .nb-buy-pill {min-height:35px;padding:7px 10px; font-size:12px; flex:none}
+.nb-menu-body .nb-fx-header .nb-btn,.nb-menu-body .nb-fx-hint .nb-btn {min-height:31px;font-size:11px}
+.nb-menu-body .nb-fx-options button,.nb-menu-body .nb-beam-levels button {font-size:11px;min-height:32px}
+.nb-menu-body .nb-buy-pill:disabled {color:#c9d6ec;background:#0c1527;opacity:1!important;text-shadow:none;filter:none}
+.nb-menu-body .nb-buy-pill.gold:disabled,.nb-pass-head span:last-child,.nb-pass .nb-menu-value {color:#ffd590}
+.nb-pass-head,.nb-menu-body .nb-pass-tier { display:grid;grid-template-columns:58px minmax(0,1fr) minmax(0,1.28fr);gap:7px;text-align:center; padding:8px; }
+.nb-pass-head {color:var(--sub);font-size:12px;font-weight:800;padding-block:0}
+.nb-pass-list {display:grid;gap:7px}
+.nb-pass-tier .nb-buy-pill {padding-inline:2px;}
+.nb-pass .nb-league-brief {font-size:12px;color:var(--sub)}
+.nb-store .nb-stage-tag {font-size:10px;line-height:1.4;}
+.nb-cal-keys {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nb-settings .nb-menu-body,.nb-profile .nb-menu-body {gap:15px;}
+.nb-settings .nb-slider-row {gap:6px;color:var(--ink);font-size:14px;font-weight:700;}
+.nb-slider-row strong {color:var(--ice)}
+.nb-slider-row input {height:30px;touch-action:pan-y;accent-color:var(--ice)}
+.nb-cal-keys .nb-btn {padding-inline:3px; font-size:13px}
+.nb-settings #nb-cal-msg {font-size:12px!important;line-height:1.5;color:#b6c7de!important;}
+.nb-profile-id {gap:12px; background:linear-gradient(90deg,#0e182c 26%,#0e182c45),url('./art/pulse-stage-lobby-v1.png') center 49% / cover; padding:16px 13px;border-radius:14px; }
+.nb-profile-id .nb-icon {width:45px;height:45px;border-radius:50%;background:#253c5c;padding:9px;color:var(--ice)}
+.nb-profile-id b {display:block;overflow-wrap:anywhere}
+.nb-profile-id small {color:var(--sub);display:block;margin-top:3px}
+.nb-profile label {font-size:13px;font-weight:700}
+.nb-name-row {margin:-8px 0 5px}
+.nb-name-row #nb-nick-save {padding-inline:18px;flex:none;min-height:40px}
+@media (max-height:660px),(max-width:350px) {
+  .nb-modal-bg .nb-card.nb-panel {--pad:11px;}
+  .nb-menu-head {padding-block:9px 11px;gap:6px}
+  .nb-menu-head h3 {gap:6px}
+  .nb-menu-value {font-size:12px;padding:6px;}
+  .nb-menu-body .nb-shop-row {padding:9px 8px}
+  .nb-menu-body .nb-buy-pill {font-size:11px;padding-inline:7px}
+  .nb-menu-body .nb-fx-options button {font-size:10.5px}
+}
+@media(prefers-reduced-motion:reduce){.nb-menu-key:disabled .nb-icon{animation:none}}
+.nb-note-sample {width:clamp(54px,17vw,76px);height:auto;flex:none;border-radius:9px;background:linear-gradient(#080e1e,#10182e);box-shadow:inset 0 1px 4px #0204109c}
+.nb-modal-bg .nb-card.nb-res-card {
+  background:linear-gradient(#0c172cc9,#0c1425 48%),url('./art/pulse-stage-lobby-v1.png') center 56% / cover!important;
+  border:1px solid #617799!important;gap:10px
+}
+.nb-result-title {font-size:22px;font-style:italic;letter-spacing:-.5px;font-weight:950}
+.nb-res-star {color:#ffd482;font-size:16px}
+.nb-res-card .nb-res-pills {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px;}
+.nb-res-card .nb-res-pill {
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  padding:7px 1px; min-width:0; font-weight:700; font-size:11px; border-radius:9px;
+  white-space:nowrap; word-break:keep-all;
+}
+.nb-res-pill .nb-icon {width:14px; height:14px}
+#nb-season-result {grid-column:1/-1;font-size:12px;border:0;background:transparent;color:#ffda97}
+.nb-result-actions .nb-btn {gap:4px;min-height:43px;border-radius:11px}
+.nb-result-actions .nb-icon {width:14px;height:14px}
+.nb-result-actions #nb-res-retry:last-child {background:linear-gradient(#bcf8ff,#52d3f7 85%); --lip:#1976a0;color:#082135!important;text-shadow:none}
+.nb-life-title strong {display:flex;align-items:center;gap:8px;font-size:19px}
+.nb-life-title .nb-icon {color:#ff7b8d;width:22px;height:22px}
+.nb-life-title b {font-size:18px;font-variant-numeric:tabular-nums}
+.nb-life .nb-life-stage {text-align:left;font-weight:650;color:#d6e7fc}
+.nb-life .nb-life-info small {font-size:11.5px;color:#dae8ff;font-weight:600}
+.nb-life .nb-life-info {font-size:14px;line-height:1.65}
+.nb-life .nb-life-option small {color:#b8cee7;font-size:11.5px}
+.nb-life .nb-life-option .nb-btn {font-size:14px}
+.nb-life .nb-life-option+.nb-life-option {border-top:0;padding:0}
+.nb-life #nb-revive-stop {background:#1a263e;color:#c4d5ef}
+@media(max-width:350px),(max-height:660px) {
+  .nb-modal-bg .nb-card.nb-life {gap:8px;padding:12px}
+  .nb-life .nb-life-option .nb-btn {min-height:39px;padding:9px 4px}
+  .nb-life-actions {gap:9px}
+  .nb-modal-bg .nb-card.nb-res-card {gap:6px;padding:12px}
+  .nb-res-card .nb-res-pill {font-size:10px}
+  .nb-res-card .nb-rank-emblem-wrap {width:75px;height:75px}
+  .nb-res-card .nb-rank-stamp {width:65px;height:65px;font-size:32px}
+}
+.nb-store-title {color:var(--sub);font-weight:750;font-size:13px;letter-spacing:-.2px;margin:3px 0 -2px}
+.nb-menu-body .nb-shop-name .nb-icon {width:15px;height:15px;color:#89e8ff}
+.nb-menu-body .nb-shop-desc {margin-top:2px;}
+.nb-settings .nb-slider-row input {appearance:none;background:none; height:34px}
+.nb-slider-row input::-webkit-slider-runnable-track {height:7px;background:linear-gradient(#040911,#111d33);box-shadow:0 1px #617498; border-radius:4px}
+.nb-slider-row input::-webkit-slider-thumb {
+  appearance:none; margin-top:-8px; width:24px; height:23px; border:1px solid #d6f6ff; border-radius:8px;
+  background:linear-gradient(90deg,transparent 42%,#104364 42% 49%,transparent 49% 56%,#104364 56% 63%,transparent 63%),linear-gradient(#c1faff,#4cd3ff);
+  box-shadow:0 2px #107cb5,0 3px 6px #01081c;
+}
+
+.nb-menu-body .nb-fx-sections .nb-tab {font-size:clamp(11px,3.15vw,13px);letter-spacing:-.2px;min-height:35px;padding-inline:0}
+.nb-pack-panel .nb-fx-options {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.nb-menu-body .nb-pack-panel .nb-fx-options button {font-size:clamp(10px,3.35vw,13px);letter-spacing:-.18px;padding-inline:0;min-height:38px;white-space:nowrap;word-break:keep-all}
+.nb-pack-panel .nb-fx-offer strong {font-size:15px}
+.nb-pack-panel .nb-fx-offer p {font-size:12px;line-height:1.48;text-wrap:pretty}
+.nb-pack-panel .nb-fx-hint {font-size:11.5px;color:#bfcee3;letter-spacing:-.15px}
+.nb-pack-panel .nb-fx-stage {background:#0b1121}
+.nb-pack-panel .nb-fx-stage canvas {max-height:36dvh;object-fit:cover;object-position:50% 81%}
+.nb-pack-panel .nb-fx-offer .nb-buy-pill {min-height:40px}
+.nb-pack-panel [data-preview=lumina_veil][aria-pressed=true] {
+  --lip:#23756c;--light:#bcfff5;background:linear-gradient(174deg,#dbfff2,#6eead5 68%,#36c8c8);color:#07302f
+}
+.nb-pack-panel [data-preview=polar_crown][aria-pressed=true] {
+  --lip:#9a4f7f;--light:#ffe7f7;background:linear-gradient(174deg,#ffe7f6,#ffb7e3 68%,#ee91cd);color:#371026
+}
+.nb-pack-panel [data-preview=solar_orbit][aria-pressed=true] {
+  --lip:#955322;--light:#ffefc3;background:linear-gradient(174deg,#ffefbb,#fac779 68%,#f2a04a);color:#361c06
+}
+
+.nb-fx-stage.nb-no-webgl canvas {display:none}
+.nb-fx-stage.nb-no-webgl::after {content:attr(data-notice);display:block;text-align:center;padding:32px 10px;color:var(--sub);font-weight:700;font-size:13px}
+
+/* Keep the section keys out of the scroll seam under the fixed studio tabs. */
+.nb-studio-tabs {padding-bottom:5px}
+.nb-studio .nb-fx-sections {
+  position:sticky;top:0;z-index:3;padding-block:3px 5px;margin-block:-3px 0;
+  background:#101c32;box-shadow:0 -6px #101c32,0 4px 5px #101c32;
+}
+.nb-pack-panel .nb-fx-hint {scroll-margin:6px}
+@media(max-height:685px) {
+  .nb-studio .nb-fx {gap:4px}
+  .nb-pack-panel {gap:6px}
+  .nb-pack-panel .nb-fx-header {display:none}
+  .nb-pack-panel .nb-fx-stage canvas {
+    max-height:clamp(132px,calc(100dvh - 393px),246px);
+    object-fit:contain;object-position:center
+  }
+  .nb-pack-panel .nb-fx-stage {background:linear-gradient(90deg,#13213a,#06101e 15% 85%,#13213a)}
+  .nb-menu-body .nb-pack-panel .nb-fx-options button {min-height:35px;padding:6px 0}
+  .nb-pack-panel .nb-fx-offer p {font-size:11.5px}
+  .nb-pack-panel .nb-fx-hint {font-size:11px}
+}

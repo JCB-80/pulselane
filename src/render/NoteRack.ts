@@ -42,9 +42,7 @@ function head(scene:T.Scene,bloom:T.Texture) {
   const star=addMesh(root,poly([[0,.11],[.025,.029],[.103,0],[.025,-.029],[0,-.11],[-.025,-.029],[-.103,0],[-.025,.029]],.022),filament,0,0,.074);
   const shine=wash(root,bloom,0xffffff,1.28,.38);
   shine.position.set(0,0,-.085);
-  const pool=wash(root,bloom,0xffffff,1.04,.96);
-  pool.position.set(0,-.106,.258);pool.rotation.x=-Math.PI/2;
-  return {root,glass,edge,slab,inlay,chevron,star,spec,shine,pool};
+  return {root,glass,edge,slab,inlay,chevron,star,spec,shine};
 }
 
 /** Mesh pools are sized by visible polyphony, not by the length of the recording. */
@@ -67,6 +65,7 @@ export class NoteRack {
   private readonly barShape=new T.BoxGeometry(1,1,1);
   private used=0;
   private drawn=0;
+  private front=false;
   private readonly scene:T.Scene;
   private readonly bloom:T.Texture;
   constructor(scene:T.Scene,bloom:T.Texture) {
@@ -77,22 +76,25 @@ export class NoteRack {
 
   private bar(material:T.Material,x:number,y:number,z:number,w:number,h:number,d:number){
     const b=this.bars[this.used]??(this.bars[this.used]=addMesh(this.scene,this.barShape,material));
+    b.renderOrder=this.front?5:0;
     this.used++;b.visible=true;b.material=material;b.position.set(x,y,z);b.scale.set(w,h,d);
   }
 
   private place(style:NoteSkinId,x:number,z:number,hue:number,flick:boolean,now:number,near:boolean) {
     const m=this.heads[this.drawn]??(this.heads[this.drawn]=head(this.scene,this.bloom));
     this.drawn++;
+    // Composite the fully opaque note faces after the translucent shaft and
+    // ornaments. They still depth-test against the physical keys and each other.
+    m.root.renderOrder=this.front?6:0;
+    m.glass.transparent=m.edge.transparent=m.spec.material.transparent=this.front;
     m.root.visible=true;m.root.position.set(x,0,-z);
     const tint=m.edge.color.setHex(hue);
     if(style==='holo_rainbow'&&!flick && hue!==0xfde047)tint.setHSL((now*.36-z*.09+5)%1,.98,.54);
     m.slab.geometry=m.inlay.geometry=this.shapes[style];
     m.glass.color.copy(tint);
-    m.glass.emissive.copy(tint).multiplyScalar(.48);
+    m.glass.emissive.copy(tint).multiplyScalar(.72);
     m.shine.material.color.copy(tint);
-    m.pool.material.color.copy(tint);
     m.shine.material.opacity=near?.71:.39;
-    m.pool.material.opacity=near?.85:.58;
     m.chevron.visible=flick;
     m.chevron.scale.setScalar(Math.min(1.7,Math.sqrt(z/HOME)));
     m.star.visible=style==='star_jewel';
@@ -101,6 +103,7 @@ export class NoteRack {
 
   update(st:SekaiRenderState,rig:RailTimeline,impulse:readonly number[],reduced:boolean) {
     this.drawn=0;this.used=0;
+    this.front=this.link.transparent=!!st.performancePack;
     const now=reduced?0:st.songTimeSec;
     const exit=HOME/railScale(RELEASE_DEPTH);
     let first=-1,lastTime=-1,lastLane=0;

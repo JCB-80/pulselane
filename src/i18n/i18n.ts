@@ -14,6 +14,7 @@ function detectSystemLang(): AppLang {
 }
 
 export const LANG: AppLang = detectSystemLang();
+export const GAME_NAME = LANG === 'ko' ? '미친손' : 'MADHAND';
 
 export function pick(ko: string, en: string, ja: string): string {
   return LANG === 'ko' ? ko : LANG === 'ja' ? ja : en;

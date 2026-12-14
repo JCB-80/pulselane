@@ -1,3 +1,4 @@
+import { icon } from './ConsoleControls';
 import { TIERS, type Payment } from '../gameplay/LeagueRules';
 import type { ReviveQuote } from '../services/ServerRankClient';
 import { failureHint, type FailureCause } from '../gameplay/InputFeedback';
@@ -5,7 +6,7 @@ import { failureHint, type FailureCause } from '../gameplay/InputFeedback';
 export interface ReviveView {
   turn:number; progress:number; failure:FailureCause; tickets:number;
   preview?:Promise<ReviveQuote>;
-  accept:(method:Payment|'ticket')=>Promise<boolean>;
+  accept:(method:Payment|'ticket',quotedCost?:number)=>Promise<boolean>;
   finish:()=>void;
 }
 
@@ -39,12 +40,12 @@ export function lastChance(root:HTMLElement,start:number,done:(delta:number)=>vo
 
 export function survivalPanel(root:HTMLElement,view:ReviveView) {
   root.innerHTML=`<div class="nb-glass nb-card nb-life">
-    <div class="nb-life-title"><strong>라이프 소진</strong><b>5초</b></div>
+    <div class="nb-life-title"><strong>${icon('heart')} 부활 선택</strong><b>5초</b></div>
     <div class="nb-life-meter"><i></i></div>
     <div class="nb-life-stage">곡 진행률 ${Math.round(view.progress*100)}% · ${view.turn>3?'부활 3회 소진':view.turn+'차 부활'}</div>
     <div class="nb-failure-reason" id="nb-failure-reason">${failureHint(view.failure)}</div>
     <div class="nb-life-info" aria-live="polite"></div><div class="nb-life-actions"></div>
-    <button class="nb-btn nb-sec-btn" id="nb-revive-stop">결과 보기 · 다시 도전</button>
+    <button class="nb-btn nb-sec-btn" id="nb-revive-stop">결과 보기</button>
   </div>`;
   const box=root.querySelector<HTMLElement>('.nb-life')!;
   const stop=box.querySelector<HTMLButtonElement>('#nb-revive-stop')!;
@@ -70,7 +71,7 @@ export function survivalPanel(root:HTMLElement,view:ReviveView) {
     else requestAnimationFrame(countdown);
   };
   countdown();
-  const add=(method:Payment|'ticket',label:string,allowed:boolean,hint='')=>{
+  const add=(method:Payment|'ticket',label:string,allowed:boolean,hint='',quotedCost?:number)=>{
     const row=document.createElement('div');
     row.className='nb-life-option';
     const btn=document.createElement('button');
@@ -83,7 +84,7 @@ export function survivalPanel(root:HTMLElement,view:ReviveView) {
       busy=true;
       box.querySelectorAll('button').forEach(b=>b.disabled=true);
       info.textContent='부활 내역 확인 중…';
-      const resumed=await view.accept(method).catch(()=>false);
+      const resumed=await view.accept(method,quotedCost).catch(()=>false);
       if(!live() || resumed) return;
       busy=false;
       stop.disabled=false;
@@ -107,14 +108,18 @@ export function survivalPanel(root:HTMLElement,view:ReviveView) {
   info.textContent='현재 순위와 예상 잔액 확인 중…';
   void view.preview.then(q=>{
     if(!live())return;
-    info.textContent=TIERS[q.tier]+' '+q.rank+'위 · '+q.coins.toLocaleString()+' 코인 보유';
+    info.textContent=TIERS[q.tier]+' '+(q.rank?q.rank+'위':'첫 완주 전')+' · '+q.coins.toLocaleString()+' 코인 보유';
+    const notice=document.createElement('small');
+    notice.textContent='부활 후 완주 시 기록 유지 · 코인 보상은 0개';
+    info.append(document.createElement('br'),notice);
     for(const method of ['coin','ad','vip'] as const){
       const o=q.options[method];
       if(method!=='coin' && !o.allowed)continue;
       const change=o.tier<q.tier?' · '+TIERS[o.tier]+' 강등 예상':'';
-      const hint=o.allowed?'부활 후 잔액 '+o.coins.toLocaleString()+' · 예상 '+o.rank+'위'+change:'코인 부족';
-      const label=method==='vip'?'VIP 무료 부활':(method==='ad'?'광고 보상 적용':'부활')+' · '+o.cost.toLocaleString()+' 코인';
-      add(method,label,o.allowed,hint);
+      const hint=o.allowed?'잔액 '+o.coins.toLocaleString()+' · 예상 '+o.rank+'위'+change:'코인 부족';
+      const label=method==='vip'?'VIP 무료 부활':(method==='ad'?'광고 할인 부활':'코인 부활')+'  −'+o.cost.toLocaleString()+' 코인';
+      const saving=o.saved>0?' · '+q.discount+'% 할인 (−'+o.saved+')':'';
+      add(method,label,o.allowed,hint+saving,o.cost);
     }
   }).catch(()=>{if(live())info.textContent='서버 연결 실패 · 코인을 차감하지 않았습니다.';});
 }

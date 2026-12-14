@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { BUILTIN_TRACKS } from '../src/config/gameConfig.ts';
 import { evaluateSekaiTiming, generateSekaiChartFromAudio } from '../src/gameplay/SekaiChart.ts';
-import { beatGuard } from '../src/gameplay/LeagueRules.ts';
+import { accuracyPercent, beatGuard } from '../src/gameplay/LeagueRules.ts';
 const require = createRequire(import.meta.url);
 const maps = {...require('../src/audio/songBeats.json'),...require('../src/audio/hardcoreBeats.json')};
 export function check(condition, code='invalid_input') {
@@ -29,6 +29,8 @@ export function verifyPlay(run, events, now, finishing) {
   const guard={shield:1,streak:0,used:false};
   const seen=new Set(), tails=new Set(), offsets=new Set();
   let chance=false, lost=false, deaths=0, last=0, ap=true, fc=true, points=0;
+  const counts={PERFECT:0,GREAT:0,GOOD:0,BAD:0,MISS:0};
+  let judged=0;
   for (let i=0;i<events.length;i++) {
     const e=events[i];
     check(Array.isArray(e) && e.length===2 && e.every(Number.isSafeInteger),'invalid_event');
@@ -55,6 +57,8 @@ export function verifyPlay(run, events, now, finishing) {
         grade=judged.grade;
         if (note.kind==='HOLD' && judged.keepsCombo) tails.add(id);
       }
+      counts[grade]++;
+      judged++;
       if (grade!=='PERFECT') ap=false;
       if (grade!=='PERFECT' && grade!=='GREAT') fc=false;
       points+=({PERFECT:1000,GREAT:700,GOOD:500,BAD:0,MISS:0})[grade];
@@ -76,5 +80,6 @@ export function verifyPlay(run, events, now, finishing) {
     check(!tails.size && song.notes.every(n=>seen.has(n.id)),'incomplete_chart');
     check(offsets.size>1,'constant_timing');
   }
-  return {accuracy:ap?'ap':fc?'fc':'clear',points,proof:hash(JSON.stringify(events))};
+  const precision=accuracyPercent(counts.PERFECT,counts.GREAT,counts.GOOD,judged);
+  return {accuracy:ap?'ap':fc?'fc':'clear',precision,points,proof:hash(JSON.stringify(events))};
 }

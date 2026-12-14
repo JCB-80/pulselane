@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { DAY, EPOCH, dailyPicks, rankPlayers, reward, reviveCost, seasonAt } from '../src/gameplay/LeagueRules.ts';
+import { IAP_PRODUCTS } from '../src/config/gameConfig.ts';
+import { DAY, EPOCH, dailyPicks, rankPlayers, settleCoins, reviveCost, reviveDiscount, seasonAt } from '../src/gameplay/LeagueRules.ts';
 import { check, hash, songs, verifyPlay } from './score-check.mjs';
 
 const clean = text => String(text || 'PLAYER').replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim().slice(0,20) || 'PLAYER';
@@ -86,7 +87,11 @@ export class League {
       const boundary=EPOCH+w*7*DAY;
       for (const row of this.db.prepare('SELECT data FROM members').all()) {
         const u=JSON.parse(row.data);
-        if(!u.highest) continue;
+        if(rollover) u.seasonKrw=0;
+        if(!u.highest) {
+          if(rollover) this.write(u);
+          continue;
+        }
         const tickets=1+u.tier;
         u.tickets+=tickets;
         u.mail.unshift({week:w,tier:u.tier,tickets});
@@ -116,7 +121,7 @@ export class League {
   tick(now=Date.now()) { return this.transaction(()=>this.advance(now)); }
 
   // Private entry point for an authenticated billing/advertising backend. Never exposed via player HTTP.
-  grantVerified(id, receipt, product, until=0, now=Date.now()) {
+  grantVerified(id, receipt, product, until=0, now=Date.now(), paidKrw=0) {
     return this.transaction(()=>{
       const time=this.advance(now);
       check(typeof receipt==='string' && receipt.length>0);
@@ -125,17 +130,50 @@ export class League {
       const row=this.db.prepare('SELECT data FROM members WHERE id=?').get(id);
       check(row,'unknown_member');
       const u=JSON.parse(row.data);
+      check(Number.isSafeInteger(paidKrw) && paidKrw>=0,'invalid_amount');
+      const total=(u.seasonKrw??0)+paidKrw;
+      check(Number.isSafeInteger(total),'invalid_amount');
       if (product==='vip_monthly') {
         check(Number.isSafeInteger(until) && until>now);
         u.vipUntil=Math.max(u.vipUntil,until);
       } else if(product==='practice') u.practice=true;
       else if(product==='season_cosmetic') { u.pass=time.season; passRewards(u,time); }
       else if(product==='rewarded_ad') {
+        check(paidKrw===0,'invalid_amount');
         const d=daily(u,time.day);
         check(d.ad+d.proofs<3,'daily_limit');
         d.proofs++;
-      } else check(false,'unknown_product');
-      this.record(key,u,now,{product,until});
+      } else {
+        // Count verified purchases only. The storefront handles delivery of its own items.
+        check(paidKrw>0 && IAP_PRODUCTS.some(p=>p.sku===product),'unknown_product');
+      }
+      u.seasonKrw=total;
+      this.record(key,u,now,{product,until,paidKrw,season:time.season});
+      this.write(u);
+      return true;
+    });
+  }
+
+  // Reverse the spending credit once. Subscription and item revocation belong to the store.
+  refundVerifiedSpend(id,receipt,now=Date.now()) {
+    return this.transaction(()=>{
+      const time=this.advance(now);
+      check(typeof receipt==='string' && receipt.length>0);
+      const digest=hash(receipt);
+      const original=this.db.prepare('SELECT detail FROM ledger WHERE tx=? AND owner=?').get('receipt:'+digest,id);
+      check(original,'unknown_receipt');
+      const key='refund:'+digest;
+      if(this.db.prepare('SELECT 1 FROM ledger WHERE tx=?').get(key)) return false;
+      const {paidKrw,season}=JSON.parse(original.detail);
+      check(Number.isSafeInteger(paidKrw) && paidKrw>0,'invalid_amount');
+      const row=this.db.prepare('SELECT data FROM members WHERE id=?').get(id);
+      check(row,'unknown_member');
+      const u=JSON.parse(row.data);
+      if(time.season===season) {
+        check(u.seasonKrw>=paidKrw,'invalid_amount');
+        u.seasonKrw-=paidKrw;
+      }
+      this.record(key,u,now,{paidKrw,season});
       this.write(u);
       return true;
     });
@@ -145,13 +183,14 @@ export class League {
     const time=this.tick(now);
     return this.transaction(()=>{
       check(body && typeof body==='object' && !Array.isArray(body));
-      for(const field of ['score','tier','coins','highest','userId','vip','gems','bonus','reward','duration','autoPlay'])
+      for(const field of ['score','tier','coins','highest','userId','vip','gems','bonus','reward','duration','autoPlay',
+        'discount','spend','paidKrw','seasonKrw','precision','revived','earned','accuracy','featured'])
         check(!(field in body),'server_owned');
       const action=body.action;
       if(action==='join') {
         const secret=randomBytes(32).toString('hex');
         const user={id:randomUUID(),name:clean(body.name),highest:0,fc:0,full:[],best:{},coins:0,tier:0,
-          reached:now,tickets:0,mail:[],vipUntil:0,pass:0,practice:false,unlocks:[],seasonClears:0};
+          reached:now,tickets:0,mail:[],vipUntil:0,pass:0,practice:false,unlocks:[],seasonClears:0,seasonKrw:0};
         this.db.prepare('INSERT INTO members VALUES(?,?,?)').run(user.id,hash(secret),JSON.stringify(user));
         return {token:secret,id:user.id};
       }
@@ -160,6 +199,7 @@ export class League {
       check(row,'unauthorized');
       const user=JSON.parse(row.data);
       const d=daily(user,time.day);
+      const discount=reviveDiscount(user.seasonKrw??0);
       const id=user.id;
       if (action==='status') {
         if(body.name) user.name=clean(body.name);
@@ -169,7 +209,7 @@ export class League {
         const standing=user.highest ? place(board,id) : {rank:0,tier:0,coins:user.coins,rating:0};
         const last=this.db.prepare('SELECT board FROM finals WHERE season=?').get(time.locked?time.season:time.season-1);
         const lastRank=last ? JSON.parse(last.board).findIndex(p=>p.id===id)+1 : 0;
-        return {id,...standing,top:board.slice(0,10).map(({id:uid,name,tier,rating,highest,coins})=>
+        return {id,...standing,discount,top:board.slice(0,10).map(({id:uid,name,tier,rating,highest,coins})=>
           ({name,tier,rating,highest,coins,me:uid===id})),total:board.length,highest:user.highest,
           picks:d.picks,clears:d.clears,season:time.season,locked:time.locked,end:time.end,lastRank,
           mail:user.mail,tickets:user.tickets,unlocks:user.unlocks,pass:user.pass===time.season,seasonClears:user.seasonClears,
@@ -215,8 +255,10 @@ export class League {
       if(action==='finish') {
         const count=(d.clears[stage]??0)+1;
         const featured=count===1 && d.picks.includes(stage);
-        const earned=reward(stage,count,verified.accuracy,featured);
-        check(earned>=0 && earned<=reward(stage,count,'ap',featured),'reward_cap');
+        const revived=run.debits.length>0;
+        const {earned,reason}=settleCoins(stage,count,verified.accuracy,featured,verified.precision,user.coins,revived);
+        const maximum=settleCoins(stage,count,'ap',featured,100,user.coins,revived).earned;
+        check(Number.isSafeInteger(earned) && earned>=0 && earned<=maximum,'reward_cap');
         d.clears[stage]=count;
         user.seasonClears=(user.seasonClears??0)+1;
         passRewards(user,time);
@@ -228,24 +270,27 @@ export class League {
         user.fc=user.full.length;
         const board=this.updateBoard(user);
         this.db.prepare('DELETE FROM games WHERE id=?').run(run.id);
-        result={...place(board,id),earned,count,featured,accuracy:verified.accuracy,highest:user.highest};
+        result={...place(board,id),earned,reason,count,featured,accuracy:verified.accuracy,
+          precision:verified.precision,highest:user.highest};
       } else {
         const turn=run.debits.length+1;
         check(body.turn===turn && turn<=3,'revive_limit');
         const options={};
         const others=this.board().filter(p=>p.id!==id);
         for (const method of ['coin','ad','vip']) {
-          const cost=reviveCost(stage,turn,method);
+          const cost=reviveCost(stage,turn,method,discount);
+          const saved=reviveCost(stage,turn,method)-cost;
           const left=user.coins-cost;
           const allowed=left>=0 && (method!=='ad'||(d.ad<3 && d.proofs>0)) &&
             (method!=='vip'||(now<user.vipUntil && d.vip<3 && (stage<22 || !run.debits.some(r=>r.method==='vip'))));
           const next={...view(user),coins:Math.max(0,left),reached:cost?now:user.reached};
-          options[method]={cost,allowed,...place(rankPlayers([...others,next]),id)};
+          options[method]={cost,saved,allowed,...place(rankPlayers([...others,next]),id)};
         }
-        if(action==='quote') return {options,turn,...place(rankPlayers([...others,view(user)]),id)};
+        if(action==='quote') return {options,turn,discount,...place(rankPlayers([...others,view(user)]),id)};
         const method=body.method;
         check(['coin','ad','vip'].includes(method) && options[method].allowed,'not_available');
         const cost=options[method].cost;
+        if(body.quotedCost!==undefined)check(body.quotedCost===cost,'price_changed');
         if(method==='ad') { d.ad++; d.proofs--; }
         if(method==='vip') d.vip++;
         run.debits.push({method,proof:verified.proof,cost});

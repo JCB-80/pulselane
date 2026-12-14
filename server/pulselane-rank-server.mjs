@@ -68,6 +68,6 @@ if (process.argv[1] && resolve(process.argv[1])===file) {
   const server=leagueServer(league);
   server.on('close',()=>league.close());
   server.listen(Number(process.env.PORT||18890),process.env.HOST||'127.0.0.1',()=>{
-    console.log('[PulseLane] League listening on port',server.address().port);
+    console.log('[MADHAND] League listening on port',server.address().port);
   });
 }

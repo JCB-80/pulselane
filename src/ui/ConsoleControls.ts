@@ -3,6 +3,15 @@ import { pick } from '../i18n/i18n';
 
 // Small hand-drawn faces for the physical controls. All colors are local to each SVG.
 const symbols = {
+  reset: '<path d="M20 7v5h-5M20 12a8 8 0 1 0-2.5 5.9"/><path d="m20 12-3-3"/>',
+  book: '<path d="M5 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2m-2 16c0-1 .8-2 2-2h12M8.5 8h6m-6 4h4"/>',
+  mail: '<rect x="2" y="5" width="20" height="15" rx="3"/><path d="m3 7 8 6q1 .8 2 0l8-6"/>',
+  loop: '<path d="M4 11V9q0-3 3-3h13l-3.5-3.5M20 13v2q0 3-3 3H4l3.5 3.5M20 6l-3.5 3.5M4 18l3.5-3.5"/>',
+  coin: '<circle cx="12" cy="12" r="10" fill="#e89636" stroke="#ffe0a2" stroke-width="1.2"/><circle cx="12" cy="12" r="7.3" fill="#ffcd63" stroke="#ad5717" stroke-width="1"/><path d="m7 15 3-7h3l-3 7zm5 0 3-7h2l-3 7z" fill="#a55421" stroke="none"/><path d="M5 8a8 8 0 0 1 8-4" stroke="#fff8c3" stroke-width="1.5"/>',
+  music: '<path d="M9 17V6l11-3v12M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="16" rx="3" ry="2.5"/>',
+  star: '<path d="m12 2 3 6.5 7 1-5 5 1 7-6-3.4-6 3.4 1-7-5-5 7-1z" fill="currentColor" stroke-width="1"/>',
+  home: '<path d="m3 10 9-7 9 7v10h-6v-7H9v7H3Z"/>',
+  heart: '<path d="M12 21C-7 9 6 0 12 7c6-7 19 2 0 14z"/><path d="M6.8 13h3l1.6-3 1.8 6 1.7-3H18"/>',
   pulse: '<path fill="#70ecff" d="M0 14h4l5-12h4L6 20H0z"/><path fill="#ebf8ff" d="M8 20l7-18h4l-7 18z"/><path fill="#ff5677" d="M14 20l5-12h5l-5 12z"/>',
   play: '<path d="M5 3.9Q5 1.5 7.2 2.7l14 8Q23.5 12 21 13.4l-14 8Q5 22.5 5 20Z" fill="currentColor"/>',
   prev: '<path d="m14.8 5-7 7 7 7" stroke-width="3"/>',
@@ -31,13 +40,12 @@ export function wordmark(): string {
   return `<div class="nb-brand">${icon('pulse')}<span>${brand}</span></div>`;
 }
 
-// Native button activation stays in charge of the action, including swipe cancellation.
-// The light sits outside the key so it can finish even when a tab rebuilds its own DOM.
+// Keep press feedback on its own key. A rebuilt panel must never inherit the old key's flash.
 export function bindControls(root: HTMLElement, sound: (strong: boolean) => void): void {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const active = new Map<number, HTMLButtonElement>();
+  const active = new Map<number, HTMLElement>();
   const find = (target: EventTarget | null) => target instanceof Element
-    ? target.closest<HTMLButtonElement>('button.nb-btn:enabled') : null;
+    ? target.closest<HTMLElement>('button.nb-btn:enabled,summary.nb-btn') : null;
   const release = (id: number) => {
     const btn = active.get(id);
     active.delete(id);
@@ -66,18 +74,13 @@ export function bindControls(root: HTMLElement, sound: (strong: boolean) => void
     const strong = key.classList.contains('nb-play-btn');
     sound(strong);
     if (motion.matches || !key.offsetWidth) return;
-    const area = root.getBoundingClientRect();
     const r = key.getBoundingClientRect();
     const glow = document.createElement('span');
     glow.className = 'nb-strike';
-    glow.style.left = (r.left - area.left) + 'px';
-    glow.style.top = (r.top - area.top) + 'px';
-    glow.style.width = r.width + 'px';
-    glow.style.height = r.height + 'px';
-    glow.style.borderRadius = getComputedStyle(key).borderRadius;
     glow.style.setProperty('--x', (e.detail ? e.clientX - r.left : r.width / 2) + 'px');
     glow.style.setProperty('--y', (e.detail ? e.clientY - r.top : r.height / 2) + 'px');
-    root.append(glow);
+    key.querySelector('.nb-strike')?.remove();
+    key.append(glow);
     setTimeout(() => glow.remove(), 340);
   }, true);
 }

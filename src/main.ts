@@ -1,3 +1,4 @@
+import { GAME_NAME, LANG } from './i18n/i18n';
 import { beatGuard, type BeatGuard } from './gameplay/LeagueRules';
 import type { PracticeLoop, RankedRun, Receipt } from './services/ServerRankClient';
 import type { FailureCause } from './gameplay/InputFeedback';
@@ -158,6 +159,7 @@ class NeonBounceSekaiApp {
       onBuyOrEquipHitSound: (soundId) => this.handleBuyOrEquipHitSound(soundId),
       onBuyOrEquipHitEffect: (effectId) => this.handleBuyOrEquipHitEffect(effectId),
       onBuyOrEquipBeamShape: (beamId) => this.handleBuyOrEquipBeamShape(beamId),
+      onPreviewPerformance: this.renderer.previewPerformance,
       onPreviewRailEq: (id,bpm) => this.sfx.playLanding('PERFECT', 1, false, 2, 69, 1, 1, id, bpm, 0),
       onBuyOrEquipTitle: (titleId) => this.handleBuyOrEquipTitle(titleId),
       onClaimSeasonTier: (level, isPrem) => this.handleClaimSeasonTier(level, isPrem),
@@ -412,13 +414,13 @@ class NeonBounceSekaiApp {
       turn,progress:Math.min(1,at/this.activeStage.buffer.duration),failure,
       tickets:this.storage.getSave().reviveTickets,
       preview:turn<=GAME_CONFIG.MAX_REVIVES_PER_RUN?run?.quote(turn):undefined,
-      accept:async method=>{
+      accept:async (method,quotedCost)=>{
         if (!current() || turn>GAME_CONFIG.MAX_REVIVES_PER_RUN || this.revivesUsed!==turn-1) return false;
         if (method==='ticket') {
           if(run || !this.storage.consumeReviveTicket())return false;
         } else {
-          if(!run)return false;
-          await run.revive(turn,method);
+          if(!run || quotedCost===undefined)return false;
+          await run.revive(turn,method,quotedCost);
           if(!current())return false;
         }
         this.revivesUsed=turn;
@@ -882,11 +884,13 @@ class NeonBounceSekaiApp {
 
     this.renderer.renderFrame(dtSec, {
       songTimeSec: songTime,
+      songProgress: songTime / duration,
       beat: beatAt(stage.grid, songTime),
       musicLevel: musicLevel(stage.buffer, songTime),
       grid: stage.grid,
       bpm: stage.track.bpm * this.speedMult / this.baseSpeedMult,
       spectrum: readSpectrum(stage.buffer,songTime,this.speedMult,this.spectrum),
+      performancePack: this.storage.getSave().equippedPerformancePack,
       railEq: this.storage.getSave().equippedRailEq,
       playbackRate: this.speedMult,
       notes: stage.notes,
@@ -911,4 +915,6 @@ class NeonBounceSekaiApp {
 }
 
 void BALL_SKINS;
+document.documentElement.lang = LANG;
+document.title = GAME_NAME;
 new NeonBounceSekaiApp();

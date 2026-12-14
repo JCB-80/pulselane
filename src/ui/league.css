@@ -1,46 +1,120 @@
-.nb-league,.nb-life,.nb-offers,.nb-chance {
-  color:#edf5ff; word-break:keep-all; font-variant-numeric:tabular-nums;
-}
-.nb-league .nb-btn,.nb-life .nb-btn,.nb-chance-key {
-  white-space:nowrap; word-break:keep-all; font-size:clamp(11px,3.3vw,14px);
-}
-.nb-league.nb-card,.nb-life.nb-card {
-  max-height:88dvh; overflow-y:auto; overscroll-behavior:contain;
-  background:linear-gradient(146deg,#18283d,#0b1222 70%); border:1px solid #49617a;
-  box-shadow:inset 0 1px #ffffff25,0 20px 48px #0008; gap:10px;
-}
-.nb-league-head,.nb-life-title,.nb-league-hero,.nb-offers>div {
+.nb-league,.nb-life,.nb-offers,.nb-chance {color:#edf5ff;word-break:keep-all;font-variant-numeric:tabular-nums}
+.nb-league .nb-btn,.nb-life .nb-btn,.nb-chance-key {white-space:nowrap;word-break:keep-all}
+.nb-life-title,.nb-offers section>div,.nb-loop-title,.nb-loop-scale,.nb-league-brief {
   display:flex; align-items:center; justify-content:space-between; gap:6px;
 }
-.nb-league-head button { padding:7px 10px; font-size:11px; }
-.nb-league-hero { padding:14px 12px; background:linear-gradient(115deg,#1d3953,#132338); border-radius:14px; border:1px solid #47748e; }
-.nb-league-hero>div { display:grid; gap:4px; text-align:left; }
-.nb-league-hero>div+div { text-align:right; color:#ffd87d; }
-.nb-league-hero small,.nb-league-hero span { font-size:10px; color:#bdcfe1; }
-.nb-league-hero strong { font-weight:900; font-size:clamp(14px,4vw,19px); }
-.nb-league-brief { color:#d4e1f4; text-align:left; font-size:11px; line-height:1.4; }
-.nb-league-brief b { color:#74e7d6; }
-.nb-league-list { max-height:32vh; overflow-y:auto; flex-shrink:0; }
-.nb-league-list>div { display:grid; grid-template-columns:22px minmax(0,1fr) auto auto; align-items:center; gap:7px; text-align:left; padding:10px 7px; font-size:12px; border-bottom:1px solid #b7d3ff16; }
-.nb-league-list b { color:#a8b9d4; text-align:center; }
-.nb-league-list>div:nth-child(-n+3) b {color:#fdd580}
-.nb-league-list .me {background:#264760;border-radius:8px}
-.nb-league-list span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.nb-league-list small { color:#bcd1ed; font-size:10px; }
-.nb-league-list strong { text-align:right; min-width:44px; color:#a7f3ff; }
-.nb-league .nb-league-empty {
-  margin:0; padding:20px 12px; text-align:center; color:#bccfe7;
-  font-size:12px; font-weight:700; line-height:1.6; border-bottom:none;
+.nb-league-hero {
+  background:#101c30; overflow:hidden; border-radius:15px;
+  box-shadow:0 0 0 1px #9bb5d536,0 4px 12px #01051355;
 }
-.nb-league details,.nb-offers { background:#0b1425; border-radius:12px; text-align:left; padding:11px; font-size:12px; }
-.nb-league summary { font-weight:800; cursor:pointer; }
-.nb-offers strong { display:block; color:#ffdc94; font-size:14px; }
-.nb-league p,.nb-offers p { color:#bccfe7; line-height:1.5; font-size:11px; margin:7px 0; }
-.nb-offers>div { padding-top:6px; border-top:1px solid #ffffff17; font-size:11px; }
-.nb-offers span { color:#bfcedc; }
-.nb-ticket,.nb-practice+button { width:100%; margin:5px 0; padding:9px; }
-.nb-practice { display:grid; grid-template-columns:repeat(3,minmax(64px,1fr)); gap:8px; }
-.nb-practice input,.nb-practice select { display:block; box-sizing:border-box; margin-top:5px; width:100%; color:white; background:#1a2a42; border-radius:8px; padding:8px; border:1px solid #425c76; }
+.nb-rank-cover {
+  display:flex; align-items:center; gap:12px; min-height:100px; padding:7px 12px;
+  background:linear-gradient(90deg,#0b152559,#0a1322e6 45%,#0910214d),
+    linear-gradient(0deg,#101c30,transparent 49%),url('./art/sunset-arena.png') 63% 36%/cover;
+}
+.nb-rank-cover .nb-insignia {width:30%;max-width:108px}
+.nb-rank-cover strong {display:block;font-weight:900;font-size:clamp(21px,6.5vw,26px);letter-spacing:-.95px;line-height:1.3;margin:3px 0}
+.nb-rank-cover small,.nb-rank-cover span {display:block;font-weight:600;font-size:11.5px;color:#e0ebff;text-shadow:0 1px 3px #040b18}
+.nb-rank-stats {display:grid;grid-template-columns:.87fr 1.18fr 1fr;align-items:center;text-align:center;padding:6px 0 13px}
+.nb-rank-stats>div+div {border-left:1px solid #50688566}
+.nb-rank-stats b {display:flex;justify-content:center;align-items:center;gap:3px;line-height:1.2;font-size:clamp(15px,4.4vw,18px);font-weight:840}
+.nb-rank-stats small {display:block;font-size:11px;font-weight:650;color:#b4c9e4;margin-bottom:4px}
+.nb-rank-stats>div:last-child b {color:#ffda8b}
+.nb-rank-stats .nb-icon {width:17px;height:17px}
+.nb-daily {padding:2px 3px 1px; display:grid;gap:9px;}
+.nb-league-brief {font-weight:600;font-size:12px;color:#c8d8ef;line-height:1.4;flex-wrap:wrap}
+.nb-league-brief .nb-icon {color:var(--ice);height:15px;width:15px}
+.nb-league-brief b {color:#edf6ff}
+.nb-league-brief em {font-style:normal;font-size:11px;font-weight:750;color:#8aebff;margin-left:auto}
+.nb-league-brief strong {font-size:12px; color:#ffdc9d}
+.nb-league-list {max-height:28dvh;overflow-y:auto;scrollbar-width:thin; background:#070f205e;border-radius:11px;}
+.nb-league-list>div {display:grid;grid-template-columns:25px minmax(0,1fr) auto auto;align-items:center;gap:7px;padding:10px 9px;font-size:12px;}
+.nb-league-list b {color:#bac9dd;text-align:center}
+.nb-league-list>div:nth-child(-n+3) b {border-radius:6px;line-height:23px;background:linear-gradient(155deg,#ffe8a1,#ffbd59);color:#43230b;font-weight:900;box-shadow:inset 0 1px #fff6cf}
+.nb-league-list>div:nth-child(2) b {background:linear-gradient(155deg,#fff,#a7bbd6);color:#243149}
+.nb-league-list>div:nth-child(3) b {background:linear-gradient(155deg,#ffc498,#d67b52)}
+.nb-league-list .me {background:linear-gradient(110deg,#203d59,#17324b);box-shadow:inset 0 0 0 1px #7fdfff38;border-radius:11px}
+.nb-league-list span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:750;font-size:13px}
+.nb-league-list small {font-size:11px;color:#c6d6ee}
+.nb-league-list strong {text-align:right;min-width:44px;color:#9eeaff;font-size:13px}
+.nb-league-empty {margin:0;padding:15px 6px;text-align:center;color:#bbd0ee;font-size:12px}
+.nb-league details {border-radius:13px; background:#081222;}
+.nb-league summary.nb-btn {
+  display:flex;align-items:center;gap:10px; min-height:47px;list-style:none;
+  padding:0 14px;border-radius:12px;cursor:pointer; background:var(--key-face);
+  font-size:14px;font-weight:750;--depth:3px; --lip:#131e31;
+}
+.nb-league summary::-webkit-details-marker {display:none}
+.nb-league summary .nb-icon:first-child {width:19px;height:19px;color:#b3d5f9}
+.nb-league summary small {margin-left:auto;color:#baccdf;font-weight:650;font-size:12px}
+.nb-league summary .nb-icon:last-of-type {width:14px;height:14px;color:#93adcf;transition:transform .18s}
+.nb-league details[open] {box-shadow:inset 0 0 0 1px #334b67;}
+.nb-league details[open] summary {background:linear-gradient(#294c65,#19314d);--lip:#0b2339;--depth:1px}
+.nb-league details[open] summary .nb-icon {color:var(--ice)}
+.nb-league details[open] summary .nb-icon:last-of-type {transform:rotate(90deg)}
+.nb-rules,.nb-practice-content {padding:14px 12px}
+.nb-rules p,.nb-offers p {font-size:12px;line-height:1.6;color:#c6d4ea;text-wrap:pretty}
+.nb-rules p+p {margin-top:11px}
+.nb-ticket {width:100%;margin-top:10px;min-height:39px}
+.nb-offers {background:#0a1324;border-radius:14px;}
+.nb-offers section {display:grid;gap:8px;padding:16px 12px}
+.nb-offers summary.nb-btn {
+  display:flex;align-items:center;gap:11px;color:#ffdc94; padding:14px 12px;
+  background:linear-gradient(102deg,#251e25 1%,#251e25db 56%,#1d132055),url('./art/sunset-arena.png') center 33%/cover;
+  border-radius:13px; --lip:#432e31; --light:#ffe3b796; list-style:none;
+}
+.nb-offers summary::-webkit-details-marker {display:none}
+.nb-offers summary .nb-icon:first-child {width:27px;height:27px}
+.nb-offers summary .nb-icon:last-of-type {margin-left:auto; width:14px;height:14px}
+.nb-offers[open] summary .nb-icon:last-of-type {transform:rotate(90deg)}
+.nb-offers summary small {display:block;font-size:11px;font-weight:650;color:#fee8d3;margin-top:4px}
+.nb-offers strong {font-size:15px;color:#ffdc94}
+.nb-offers section>div {border-top:1px solid #afcbff29;padding-top:11px;margin-top:4px;font-size:13px}
+.nb-offers span {font-size:11.5px;color:#9be7ff}
+.nb-loop-title {font-size:13px;margin-bottom:9px}
+.nb-loop-title span {font-size:11px;white-space:nowrap;color:#b8cde7}
+.nb-wave {position:relative;margin-inline:16px;height:42px;background:linear-gradient(90deg,transparent var(--from),#24537466 var(--from) var(--to),transparent var(--to))}
+.nb-wave svg {width:100%;height:100%;fill:#415575;color:#6eebff;display:block}
+/* The grip faces out of the range, leaving both handles operable even at three seconds. */
+.nb-wave input {
+  position:absolute; top:0; width:calc(100% + 16px); height:42px; appearance:none;
+  background:transparent; pointer-events:none; margin:0; padding:0; touch-action:none;
+  --handle:linear-gradient(90deg,#549fc5,#c6faff 48%,#72daf8);
+}
+#nb-loop-left {left:-16px;--r:7px 1px 1px 7px}
+#nb-loop-right {left:0;--r:1px 7px 7px 1px}
+.nb-wave input::-webkit-slider-thumb {
+  appearance:none;pointer-events:auto;cursor:ew-resize;width:16px;height:42px;
+  border:1px solid #affdff;border-radius:var(--r);
+  background:linear-gradient(90deg,#194361 1px,transparent 1px 3px,#194361 3px) center / 4px 14px no-repeat,var(--handle);
+  box-shadow:0 1px 4px #030618
+}
+.nb-wave input::-moz-range-thumb {
+  pointer-events:auto;cursor:ew-resize;width:16px;height:42px;box-sizing:border-box;
+  background:var(--handle);border-radius:var(--r)
+}
+.nb-loop-scale {font-size:10px;color:#9bb3d0;margin:6px 0 13px;}
+.nb-loop-scale output {font-size:12px;font-weight:760;color:#7ce8ff}
+.nb-practice {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.nb-practice label {font-size:12px;font-weight:650;color:#c1d2eb}
+.nb-practice input,.nb-rate {margin-top:6px;display:block}
+.nb-practice input::-webkit-inner-spin-button {appearance:none}
+.nb-rate {position:relative}
+.nb-rate select {appearance:none;cursor:pointer}
+.nb-rate .nb-icon {position:absolute;top:15px;right:7px;width:12px;height:12px;transform:rotate(90deg);color:var(--ice)}
+#nb-loop-start {width:100%; margin:14px 0 12px}
+#nb-practice-note {display:block;text-align:center;font-size:11px;line-height:1.4;color:#aec0da}
+#nb-loop-start:disabled+small {color:#ffaaa5}
+@media(max-height:660px),(max-width:350px){
+  .nb-rank-cover {min-height:81px;gap:8px;padding:4px 10px}
+  .nb-rank-stats {padding-bottom:10px}
+  .nb-league .nb-menu-body {gap:10px}
+  .nb-league summary.nb-btn {min-height:41px;padding-inline:12px;font-size:13px}
+  .nb-daily {gap:6px}
+  .nb-league-brief {font-size:11.5px}
+  .nb-practice-content {padding:13px 10px}
+}
+.nb-life.nb-card {max-height:100%;overflow-y:auto;overscroll-behavior:contain;gap:11px;}
 .nb-life { text-align:center; }
 .nb-life-title { font-size:21px; }
 .nb-life-title b { color:#ffc58d; }

@@ -223,24 +223,11 @@ export function drawCelebration(c: Pen, id: HitEffectId, level: Level, progress:
   c.restore();
 }
 
-/** The centre of the struck key remains stationary while a feather fan lifts away from it. */
+/** One glint on the key. The wings themselves belong at the disc. */
 export function drawWingHit(c: Pen, x: number, y: number, width: number, p: number): void {
-  const radius = width * (.14 + p * .29);
   c.save();
   c.translate(x, y);
-  for (const side of [-1, 1]) {
-    c.save();
-    c.scale(side, 1);
-    for (let i = 0; i < 4; i++) {
-      c.fillStyle = i % 2 ? '#ffeaa0' : '#ff719b';
-      c.beginPath();
-      c.moveTo(2, 0);
-      c.quadraticCurveTo(radius * .5, -radius * .56, radius * (1.45 - .2 * i), -radius * (.94 - .29 * i));
-      c.quadraticCurveTo(radius * .5, radius * .1, 2, 1);
-      c.fill();
-    }
-    c.restore();
-  }
-  glint(c, 0, 0, width * .15, '#fff');
+  c.scale(1, .29);
+  glint(c, 0, 0, width * (.24 + .15 * p), '#fff6da');
   c.restore();
 }
