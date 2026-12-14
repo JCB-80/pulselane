@@ -1,0 +1,65 @@
+/* The native host already excludes the camera, rounded corners and home indicator.
+   The same output can run in Safari, where the document must exclude them. */
+html { -webkit-text-size-adjust:100%; -webkit-user-select:none; }
+body { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#app-shell { overflow:hidden; }
+#stage-frame { flex:none; transform-origin:center; }
+#gl-canvas, #hud-root, #hud-root .nb-layer { top:0; left:0; right:0; bottom:0; }
+#hud-root button, #mh-resume { -webkit-appearance:none; touch-action:manipulation; white-space:nowrap; word-break:keep-all; }
+#hud-root input, #hud-root select { font-size:16px; -webkit-user-select:text; user-select:text; }
+#hud-root .nb-menu-body, #hud-root .nb-lobby { -webkit-overflow-scrolling:touch; }
+#hud-root .nb-login [data-first-login], #hud-root [data-prov], #hud-root .nb-pass-link { display:none; }
+#hud-root .nb-modal-bg .nb-card.nb-panel { max-height:100%; }
+#hud-root .nb-login .nb-welcome { padding:22px 16px; }
+#hud-root .nb-login .nb-brand { white-space:nowrap; }
+#mh-loading { display:flex; align-items:center; justify-content:center; }
+#mh-resume, #mh-loading {
+  width:100%; height:100%; position:absolute; left:0; top:0; z-index:100;
+  background:rgba(2,7,17,.83); color:white; font:700 19px system-ui; border:none;
+}
+#mh-resume::before { content:"▶"; display:block; color:#8ceaff; font-size:32px; margin-bottom:10px; }
+.mh-wing { display:none; }
+html[data-wide="true"] #app-shell {
+  background:linear-gradient(#06091adb,#050719a1 46%,#020817e8),url('./art/eclipse-arena.png') center / cover;
+}
+html[data-wide="true"][data-playing="true"] .mh-wing {
+  display:flex; flex-direction:column; position:absolute; width:var(--wing);
+  pointer-events:none; padding:0 10px; text-align:center; align-items:center;
+  text-shadow:0 2px 12px #030413; font-variant-numeric:tabular-nums;
+}
+.mh-track { left:0; color:#87f4ff; }
+.mh-score { right:0; color:#ffb582; }
+.mh-wing small { font-size:11px; letter-spacing:2px; font-weight:800; }
+.mh-wing strong { font-size:19px; font-size:clamp(16px,2.7vw,30px); display:block; color:white; margin:8px 0; max-width:100%; overflow-wrap:break-word; }
+.mh-wing span { font-size:13px; font-weight:800; }
+@supports not (inset:0) {
+  #hud-root .nb-lobby { padding:10px; }
+  #hud-root .nb-ingame { padding:18px 12px; }
+  #hud-root .nb-btn .nb-strike, #hud-root .nb-confetti-wrap { left:0; top:0; right:0; bottom:0; }
+  #hud-root .nb-pills .nb-btn, #hud-root .nb-dock-row .nb-btn { background:var(--key-face); }
+  #hud-root .nb-album-card + .nb-album-card { margin-left:9px; }
+  #hud-root .nb-carousel { -webkit-overflow-scrolling:touch; }
+  #hud-root .nb-panel input:not([type=range]), #hud-root .nb-panel select {
+    width:100%; min-width:0; height:42px; color:#f4f9ff; background:#060e1e;
+    border-radius:9px; border:1px solid #3c4c69; padding:0 10px;
+  }
+  #hud-root .nb-login { padding:12px 12px 28px; }
+  #hud-root .nb-modal-bg { padding:10px; }
+  #hud-root .nb-card { max-height:100%; overflow-y:auto; }
+  #hud-root .nb-card.nb-panel { --pad:12px; overflow:hidden; }
+  #hud-root .nb-brand { font-size:22px; }
+  #hud-root .nb-login .nb-brand { font-size:30px; }
+  #hud-root .nb-hero-title { font-size:19px; overflow-wrap:break-word; }
+  #hud-root .nb-login p { margin:8px 0 14px; }
+  #hud-root .nb-btn:active { transform:translateY(2px); filter:brightness(1.15); }
+  #hud-root .nb-console-top > * + *, #hud-root .nb-menu-body > * + * { margin-top:8px; }
+}
+@supports not (height:1dvh) {
+  #hud-root .nb-fever-wrap { width:108px; }
+  #hud-root .nb-rank-bar { width:68px; }
+  #hud-root .nb-login { padding-bottom:32px; }
+  #hud-root .nb-card.nb-studio { max-height:100%; }
+  #hud-root .nb-pack-panel .nb-fx-stage canvas { max-height:174px; }
+}
+#mh-resume[data-warning]::before { content:'!'; color:#ffc285; }
+#mh-resume[data-warning] { font-size:15px; }

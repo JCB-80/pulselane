@@ -32,7 +32,12 @@ export class StageTourMode {
     const cacheKey = track.audioUrl || track.id;
     let buffer = this.cached?.key === cacheKey ? this.cached.buffer : undefined;
 
-    if (!buffer && track.audioUrl) {
+    if (!buffer && track.audioUrl && typeof window !== 'undefined' && window.madhandDevice) {
+      this.cached = undefined;
+      buffer = await window.madhandDevice.readAudio(ctx, track.audioUrl);
+      if (Math.abs(buffer.duration - track.durationSec) >= .1) throw new Error('Unexpected recording length');
+      this.cached = {key:cacheKey,buffer};
+    } else if (!buffer && track.audioUrl) {
       try {
         const resp = await fetch(track.audioUrl);
         if (resp.ok) {

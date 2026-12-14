@@ -19,9 +19,14 @@ export class AudioMasterClock {
     this.setSyncOffset(initialSyncSec);
   }
 
+  private get contextClass(): typeof AudioContext | undefined {
+    return window.AudioContext || (window as Window & {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
+  }
+
   ensureContext(): AudioContext {
     if (!this.ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AC = this.contextClass;
+      if (!AC) throw new Error('Web Audio unavailable');
       this.ctx = new AC();
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = 1.0;
@@ -52,8 +57,8 @@ export class AudioMasterClock {
     return this.ctx;
   }
 
-  getContext(): AudioContext {
-    return this.ensureContext();
+  getContext(): AudioContext | null {
+    return this.contextClass ? this.ensureContext() : null;
   }
 
   getMasterGain(): GainNode {
@@ -131,6 +136,12 @@ export class AudioMasterClock {
       this.musicSource = null;
     }
     this.running = false;
+  }
+
+  releaseBuffer(): void {
+    this.stop();
+    this.activeBuffer = null;
+    this.pausedOffsetSec = 0;
   }
 
   isRunning(): boolean {

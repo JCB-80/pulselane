@@ -117,7 +117,7 @@ export class SekaiStageRenderer {
     const parent = this.canvas.parentElement;
     this.width = parent ? parent.clientWidth : window.innerWidth;
     this.height = parent ? parent.clientHeight : window.innerHeight;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, document.documentElement.dataset.light ? 1 : 2);
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -251,7 +251,7 @@ export class SekaiStageRenderer {
       this.railRate = st.playbackRate;
       this.railSpeed = st.noteSpeed;
       const bpm = st.bpm ?? 120;
-      const ticks = st.grid && st.grid.length>1 ? st.grid : steadyGrid(bpm, (st.notes.at(-1)?.endTimeSec ?? 1)+5);
+      const ticks = st.grid && st.grid.length>1 ? st.grid : steadyGrid(bpm, (st.notes[st.notes.length-1]?.endTimeSec ?? 1)+5);
       this.rails = new RailTimeline(ticks,st.notes,st.stageNo,st.noteSpeed,st.playbackRate,bpm);
     }
     const timeline = this.rails;

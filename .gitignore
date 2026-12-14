@@ -10,3 +10,10 @@ android/app/src/main/assets/
 android/local.properties
 android/keystore.properties
 server/data/
+
+ios/Web/
+ios/DerivedData/
+ios/**/*.xcuserstate
+ios/**/xcuserdata/
+ios/*.xcarchive/
+ios/*.ipa

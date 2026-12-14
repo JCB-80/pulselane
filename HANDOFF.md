@@ -51,3 +51,11 @@
 - 앱 이름과 웹 제목은 한국어 미친손, 그 외 MADHAND다. 게임 내 로그인과 로비에는 모든 언어에서 MADHAND 로고를 사용한다. I:\neon-bounce-overdrive 의 src/i18n/i18n.ts와 src/ui/ConsoleControls.ts, src/main.ts, index.html 및 Android 앱 이름 리소스에 반영했다. 기존 설치·보유 기록 호환을 위해 Android applicationId, API 경로, 저장 키, 서명 정보는 그대로 유지한다. GitHub 원격은 JCB-80/pulselane이다.
 - 루미나 베일 980젬을 추가해 유료 빛기둥 단품 4종과 3D 팩 3종을 제공한다. 구체 불길은 16박 이후 곡 진행률에 따라 양쪽으로 퍼진다. 초기 확장판의 정점 셰이더 닫는 괄호 오류를 고치고 회귀 검사를 추가했다.
 - node tests/game-name.cjs에서 한국어·영어·일본어 앱 제목, Android 리소스 및 공통 MADHAND 로고 확인. TypeScript 진단 0건. F:\ChatGPT_Work\2026-10-28\pulselane-20261213\crescendo-verified의 빌드 시작은 이름 변경 전이다. 단말 설치나 스토어 배포는 하지 않았다.
+
+
+## 2026-12-14 iPhone 포팅 및 플랫폼 분리
+
+- 저장소는 `I:\neon-bounce-overdrive`다. GitHub main의 다국어 로고와 네온 UI 변경 6233600을 포함했다. Android는 `android/`, Swift·WKWebView는 `ios/`, 원본 음원과 채보 및 게임 엔진은 `public/`, `src/`를 공유한다. 영문명 MADHAND, 한국어명 미친손, 일본어 게임 안 로고 マッドハンド다.
+- `ios/MADHAND.xcodeproj`에 iOS 15 이상 MADHAND 및 Xcode 15.4용 iOS 12 MADHAND-Legacy를 구성했다. Mac에서 번들 ID와 서명 팀 확인이 필요하다. `ios/README.md`와 `ios/Scripts/check-xcode.sh`를 참조한다. 폴더를 단독으로 복사하지 말고 저장소 루트에서 `npm ci`와 `npm run build:ios`로 앱 내 Web 폴더를 생성한다.
+- 공통 FIFO로 `F:\ChatGPT_Work\2026-10-28\pulselane-20261213\ios`에 25곡 MP3 빌드와 화면 검사를 실행했다. build.log와 smoke.log가 최종 결과다. Chromium에서 1단계 캔버스·자동 연주 없는 세 레일 터치·음원 재시도, 25단계 WebGL 2 루미나 베일과 날개·연주 중 접기/회전·일시정지 및 복귀를 확인했다. Windows WebKit 메뉴와 오디오 미지원 안내를 확인했으며, 이 WebKit에는 AudioContext가 없어 음악 재생 검사는 건너뛰었다.
+- TypeScript 진단, 정적 Xcode 참조 및 리소스 검사, 25곡 채보·판정·원근과 랭킹 로컬 회귀 검사 통과. Windows에서 Xcode 컴파일, 서명, iOS 시뮬레이터·실기기, 네이티브 실서버 연결, 결제와 광고 검증은 수행하지 않았다. Apple 로그인, App Store 결제, 보상형 광고는 미연동이다.

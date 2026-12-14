@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:ios": "node ios/Scripts/build.mjs",
+    "test:ios": "node ios/Tests/compat.cjs",
     "league": "node server/pulselane-rank-server.mjs",
     "dev": "vite --host 127.0.0.1 --port 8790",
     "build": "tsc --noEmit && vite build",
@@ -14,6 +16,7 @@
   },
   "devDependencies": {
     "@types/three": "^0.170.0",
+    "esbuild": "0.25.12",
     "typescript": "^5.6.3",
     "vite": "^6.0.0"
   }

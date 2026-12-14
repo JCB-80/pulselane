@@ -25,6 +25,7 @@ export function lastChance(root:HTMLElement,start:number,done:(delta:number)=>vo
     done(Math.abs(error)<=53 ? error : 1000);
   };
   key.onpointerdown=event=>{event.preventDefault();judge(event.timeStamp);};
+  if (!window.PointerEvent) key.addEventListener('touchstart', event=>{event.preventDefault();judge(performance.now());}, {passive:false});
   key.onkeydown=event=>{if(!event.repeat && (event.code==='Space'||event.code==='Enter')) judge(event.timeStamp);};
   key.focus({preventScroll:true});
   const animate=()=>{

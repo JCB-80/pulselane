@@ -65,7 +65,8 @@ export class MultiTouchLaneInput {
   }
 
   private bind(): void {
-    this.stageEl.addEventListener('pointerdown', (e) => {
+    type Contact={pointerId:number; clientX:number; clientY:number; timeStamp:number; target:EventTarget|null};
+    const press=(e:Contact)=>{
       if (!this.enabled) return;
       if ((e.target as HTMLElement)?.closest('button, input, select')) return;
       const lane = this.laneFromClientX(e.clientX);
@@ -81,9 +82,9 @@ export class MultiTouchLaneInput {
         // ignore
       }
       this.cb.onLanePress(lane, e.timeStamp);
-    });
+    };
 
-    this.stageEl.addEventListener('pointermove', (e) => {
+    const move=(e:Contact)=>{
       if (!this.enabled) return;
       const t = this.touches.get(e.pointerId);
       if (!t) return;
@@ -94,9 +95,9 @@ export class MultiTouchLaneInput {
         t.flicked = true;
         this.cb.onLaneFlick(t.lane, e.timeStamp);
       }
-    });
+    };
 
-    const endPointer = (e: PointerEvent) => {
+    const endPointer = (e:Contact) => {
       const t = this.touches.get(e.pointerId);
       if (!t) return;
       this.touches.delete(e.pointerId);
@@ -104,8 +105,28 @@ export class MultiTouchLaneInput {
         this.cb.onLaneRelease(t.lane, e.timeStamp);
       }
     };
+    this.stageEl.addEventListener('pointerdown',press);
+    this.stageEl.addEventListener('pointermove',move);
     this.stageEl.addEventListener('pointerup', endPointer);
     this.stageEl.addEventListener('pointercancel', endPointer);
+
+    // iOS 12 has Touch Events only. The same contact map and timestamp
+    // drive both paths. Modern phones must never process the touch twice.
+    if(!('PointerEvent' in window)){
+      const bind=(name:string,handler:(e:Contact)=>void)=>{
+        this.stageEl.addEventListener(name,raw=>{
+          const e=raw as TouchEvent;
+          if(!this.enabled || (e.target as Element)?.closest('button,input,select'))return;
+          if(e.cancelable)e.preventDefault();
+          for(let i=0;i<e.changedTouches.length;i++){
+            const t=e.changedTouches[i];
+            handler({pointerId:t.identifier,clientX:t.clientX,clientY:t.clientY,target:t.target,timeStamp:e.timeStamp});
+          }
+        },{passive:false});
+      };
+      bind('touchstart',press); bind('touchmove',move);
+      bind('touchend',endPointer); bind('touchcancel',endPointer);
+    }
 
     window.addEventListener('keydown', (e) => {
       if (!this.enabled || e.repeat) return;

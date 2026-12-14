@@ -20,7 +20,7 @@ export function pick(ko: string, en: string, ja: string): string {
   return LANG === 'ko' ? ko : LANG === 'ja' ? ja : en;
 }
 
-export const APP_TITLE = pick('미친손', 'MadHand', 'マッドハンド');
+export const APP_TITLE = GAME_NAME;
 if (typeof document !== 'undefined') {
   document.title = APP_TITLE;
 }

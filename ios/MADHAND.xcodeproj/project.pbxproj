@@ -1,0 +1,224 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		4D414448414E440000000064 /* AppDelegate.swift */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000000 /* AppDelegate.swift */; };
+		4D414448414E440000000065 /* GameViewController.swift */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000001 /* GameViewController.swift */; };
+		4D414448414E440000000066 /* GameAssets.swift */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000002 /* GameAssets.swift */; };
+		4D414448414E440000000067 /* LeagueBridge.swift */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000003 /* LeagueBridge.swift */; };
+		4D414448414E440000000069 /* LaunchScreen.storyboard */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000005 /* LaunchScreen.storyboard */; };
+		4D414448414E44000000006A /* Assets.xcassets */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000006 /* Assets.xcassets */; };
+		4D414448414E44000000006B /* Web */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000007 /* Web */; };
+		4D414448414E44000000006C /* InfoPlist.strings */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000008 /* InfoPlist.strings */; };
+		4D414448414E44000000006D /* Localizable.strings */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000009 /* Localizable.strings */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		4D414448414E440000000000 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		4D414448414E440000000001 /* GameViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
+		4D414448414E440000000002 /* GameAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameAssets.swift; sourceTree = "<group>"; };
+		4D414448414E440000000003 /* LeagueBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeagueBridge.swift; sourceTree = "<group>"; };
+		4D414448414E440000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		4D414448414E440000000005 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		4D414448414E440000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		4D414448414E440000000007 /* Web */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Web; sourceTree = "<group>"; };
+		4D414448414E440000000050 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		4D414448414E440000000051 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		4D414448414E440000000052 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		4D414448414E44000000005A /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		4D414448414E44000000005B /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/Localizable.strings; sourceTree = "<group>"; };
+		4D414448414E44000000005C /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
+		4D414448414E44000000000C /* MADHAND.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MADHAND.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		4D414448414E440000000014 /* Root */ = {isa = PBXGroup; children = ( 4D414448414E440000000015, 4D414448414E440000000007, 4D414448414E440000000016, ); sourceTree = "<group>"; };
+		4D414448414E440000000015 /* App */ = {isa = PBXGroup; children = ( 4D414448414E440000000000, 4D414448414E440000000001, 4D414448414E440000000002, 4D414448414E440000000003, 4D414448414E440000000004, 4D414448414E440000000005, 4D414448414E440000000006, 4D414448414E440000000008, 4D414448414E440000000009, ); path = App; sourceTree = "<group>"; };
+		4D414448414E440000000016 /* Products */ = {isa = PBXGroup; children = ( 4D414448414E44000000000C, ); name = Products; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXVariantGroup section */
+		4D414448414E440000000008 /* InfoPlist.strings */ = {isa = PBXVariantGroup; children = ( 4D414448414E440000000050, 4D414448414E440000000051, 4D414448414E440000000052, ); name = InfoPlist.strings; sourceTree = "<group>"; };
+		4D414448414E440000000009 /* Localizable.strings */ = {isa = PBXVariantGroup; children = ( 4D414448414E44000000005A, 4D414448414E44000000005B, 4D414448414E44000000005C, ); name = Localizable.strings; sourceTree = "<group>"; };
+/* End PBXVariantGroup section */
+
+/* Begin PBXNativeTarget section */
+		4D414448414E44000000001E /* MADHAND */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4D414448414E440000000029;
+			buildPhases = ( 4D414448414E44000000001F, 4D414448414E440000000020, 4D414448414E440000000021, );
+			buildRules = ();
+			dependencies = ();
+			name = MADHAND;
+			productName = MADHAND;
+			productReference = 4D414448414E44000000000C /* MADHAND.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4D414448414E440000000023 /* Project object */ = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1540; LastUpgradeCheck = 1540; };
+			buildConfigurationList = 4D414448414E440000000028;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, ko, ja, Base);
+			mainGroup = 4D414448414E440000000014;
+			productRefGroup = 4D414448414E440000000016;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = ( 4D414448414E44000000001E, );
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4D414448414E44000000001F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ( 4D414448414E440000000064, 4D414448414E440000000065, 4D414448414E440000000066, 4D414448414E440000000067, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4D414448414E440000000020 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4D414448414E440000000021 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ( 4D414448414E440000000069, 4D414448414E44000000006A, 4D414448414E44000000006B, 4D414448414E44000000006C, 4D414448414E44000000006D, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		4D414448414E440000000032 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+			};
+			name = Debug;
+		};
+		4D414448414E44000000003C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.haman.madhand;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		4D414448414E440000000033 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		4D414448414E44000000003D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.haman.madhand;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		4D414448414E440000000034 /* Legacy */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Legacy;
+		};
+		4D414448414E44000000003E /* Legacy */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.haman.madhand;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Legacy;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4D414448414E440000000028 /* Project */ = {isa = XCConfigurationList; buildConfigurations = ( 4D414448414E440000000032, 4D414448414E440000000033, 4D414448414E440000000034, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		4D414448414E440000000029 /* Target */ = {isa = XCConfigurationList; buildConfigurations = ( 4D414448414E44000000003C, 4D414448414E44000000003D, 4D414448414E44000000003E, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+	};
+	rootObject = 4D414448414E440000000023 /* Project object */;
+}

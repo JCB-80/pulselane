@@ -91,6 +91,10 @@ class NeonBounceSekaiApp {
   private activeStage: ActiveSekaiStage | null = null;
   private activeMode: GameModeId = 'STAGE_TOUR';
   private loadGeneration = 0;
+  private interrupted = false;
+  private interruptedAt = 0;
+  private preparing = false;
+  private lastTrackId = '';
   private timing = { count: 0, absoluteMs: 0, fast: 0, late: 0 };
 
   private score = 0;
@@ -166,7 +170,7 @@ class NeonBounceSekaiApp {
       onPractice: (track,mode,loop)=>void this.startBuiltinRun(track,mode,loop),
       onReturnLobby: () => this.returnToLobby(),
       onPlayAgain: () => {
-        if (this.activeStage) void this.startBuiltinRun(this.activeStage.track.id, this.activeMode);
+        if (this.lastTrackId) void this.startBuiltinRun(this.lastTrackId, this.activeMode);
       },
     });
 
@@ -180,12 +184,35 @@ class NeonBounceSekaiApp {
     });
 
     const unlockAudio = () => {
-      this.clock.ensureContext();
+      this.clock.getContext();
     };
     window.addEventListener('pointerdown', unlockAudio, { passive: true });
     window.addEventListener('click', unlockAudio, { passive: true });
     window.addEventListener('keydown', unlockAudio, { passive: true });
-    window.addEventListener('resize', () => this.renderer.resize());
+    if (window.madhandDevice) {
+      window.addEventListener('touchstart', unlockAudio, { passive:true });
+      window.addEventListener('madhand-layout', () => this.renderer.resize());
+      window.madhandDevice.bind(this.bus, () => this.activeStage?.track, () => {
+        if (this.interrupted || !this.fsm.isPlaying()) return false;
+        this.interrupted = true;
+        this.interruptedAt = this.clock.pause();
+        this.input.setEnabled(false);
+        return true;
+      }, () => {
+        if (!this.interrupted) return;
+        this.interrupted = false;
+        if (!this.fsm.isPlaying() || !this.activeStage) return;
+        this.input.setEnabled(true);
+        // Allow a held ribbon to be picked back up after an interruption.
+        // The lead-in ends at the paused position, without resetting any notes.
+        this.recoveringUntil = Math.max(this.recoveringUntil, this.interruptedAt);
+        const floor = (this.practice?.start ?? 0) * this.baseSpeedMult;
+        const from = Math.max(floor, this.interruptedAt - .75 * this.speedMult);
+        this.clock.start(this.activeStage.buffer, from, this.speedMult);
+      });
+    } else {
+      window.addEventListener('resize', () => this.renderer.resize());
+    }
     this.bindBillingRestore();
     requestAnimationFrame((t) => this.loop(t));
   }
@@ -214,6 +241,29 @@ class NeonBounceSekaiApp {
   }
 
   private async startBuiltinRun(trackId: string, mode: GameModeId, practice?:PracticeLoop): Promise<void> {
+    const device = window.madhandDevice;
+    if (!device) return this.prepareRun(trackId, mode, practice);
+    if (this.preparing || this.fsm.isPlaying()) return;
+    if (!this.clock.getContext()) {
+      device.loadFailed('unsupported');
+      return;
+    }
+    this.preparing = true;
+    device.loading(true);
+    try {
+      if (this.activeStage && this.activeStage.track.id !== trackId) {
+        // Release both references before decoding a different stereo recording.
+        this.activeStage = null;
+        this.clock.releaseBuffer();
+      }
+      await this.prepareRun(trackId,mode,practice);
+    } finally {
+      device.loading(false);
+      this.preparing = false;
+    }
+  }
+
+  private async prepareRun(trackId: string, mode: GameModeId, practice?:PracticeLoop): Promise<void> {
     const tracks = this.stageTour.getBuiltinTracks();
     const targetTrack = tracks.find((t) => t.id === trackId) || tracks[0];
     if (!this.storage.isStageUnlocked(targetTrack.stageNo)) {
@@ -222,7 +272,14 @@ class NeonBounceSekaiApp {
     }
     const request = ++this.loadGeneration;
     const ctx = this.clock.ensureContext();
-    const loaded = await this.stageTour.loadBuiltinStage(ctx, trackId);
+    let loaded;
+    try {
+      loaded = await this.stageTour.loadBuiltinStage(ctx, trackId);
+    } catch (error) {
+      if (!window.madhandDevice) throw error;
+      if (request === this.loadGeneration) window.madhandDevice.loadFailed();
+      return;
+    }
     if (request !== this.loadGeneration) return;
     const notes = generateSekaiChartFromAudio(
       loaded.buffer,
@@ -259,6 +316,7 @@ class NeonBounceSekaiApp {
     this.loadGeneration++;
     this.stopCalibrate();
     this.activeStage = stage;
+    this.lastTrackId = stage.track.id;
     this.activeMode = mode;
     this.timing = { count: 0, absoluteMs: 0, fast: 0, late: 0 };
     this.score = 0;
@@ -697,7 +755,7 @@ class NeonBounceSekaiApp {
 
   private startCalibrate(): void {
     this.stopCalibrate();
-    this.clock.ensureContext();
+    if (!this.clock.getContext()) { window.madhandDevice?.loadFailed('unsupported'); return; }
     this.calOffsets = [];
     this.calLastBeatMs = performance.now();
     this.sfx.playCalibTick();
@@ -750,6 +808,10 @@ class NeonBounceSekaiApp {
   private loop(nowMs: number): void {
     const dtSec = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
     this.lastFrameMs = nowMs;
+    if (this.interrupted) {
+      requestAnimationFrame(t => this.loop(t));
+      return;
+    }
 
     if (this.fsm.isPlaying() && this.activeStage) {
       this.updateGameplay(dtSec, nowMs, this.activeStage);

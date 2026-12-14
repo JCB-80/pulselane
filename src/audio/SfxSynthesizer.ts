@@ -19,6 +19,7 @@ export class SfxSynthesizer {
 
   playControl(strong: boolean): void {
     const ctx = this.clock.getContext();
+    if (!ctx) return;
     const out = this.clock.getMasterGain();
     const now = ctx.currentTime;
     this.tone(ctx, out, 1420, 440, .026, 'triangle', .044, now);
@@ -30,7 +31,7 @@ export class SfxSynthesizer {
     midi?: number, playbackRate = 1, chordSize = 1, rail: RailEqId = 'eq_neon',
     bpm = 120, timingMs?: number): void {
     const ctx = this.clock.getContext();
-    if (ctx.state !== 'running') return;
+    if (ctx?.state !== 'running') return;
     const t = ctx.currentTime;
     const dest = this.clock.getMasterGain();
     // Playback-rate changes transpose the recording too. Keep struck notes in tune with it.
@@ -108,20 +109,20 @@ export class SfxSynthesizer {
 
   playGlitch(): void {
     const ctx = this.clock.getContext();
-    if (ctx.state !== 'running') return;
+    if (ctx?.state !== 'running') return;
     const t = ctx.currentTime;
     this.tone(ctx, this.clock.getMasterGain(), 130, 72, 0.1, 'triangle', 0.075, t);
   }
 
   playCalibTick(): void {
     const ctx = this.clock.getContext();
-    if (ctx.state !== 'running') return;
+    if (ctx?.state !== 'running') return;
     this.tone(ctx, this.clock.getMasterGain(), 880, 880, 0.04, 'sine', 0.16, ctx.currentTime);
   }
 
   playFeverStart(): void {
     const ctx = this.clock.getContext();
-    if (ctx.state !== 'running') return;
+    if (ctx?.state !== 'running') return;
     const t = ctx.currentTime;
     const dest = this.clock.getMasterGain();
     [523.25, 659.25, 783.99].forEach((f, idx) => {

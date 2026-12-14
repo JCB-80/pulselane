@@ -21,7 +21,7 @@ function demo(track:TrackSpec) {
         holding:false,hit:false,missed:false,holdCompleted:false,lastTickSec:timeSec});
     }
   }
-  const rig=new RailTimeline(steadyGrid(track.bpm,notes.at(-1)!.timeSec+4),notes,track.stageNo,9.5,1,track.bpm);
+  const rig=new RailTimeline(steadyGrid(track.bpm,notes[notes.length-1]!.timeSec+4),notes,track.stageNo,9.5,1,track.bpm);
   return {notes,rig};
 }
 

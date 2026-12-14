@@ -20,6 +20,7 @@ export interface PracticeLoop { start:number; end:number; rate:number }
 type Body = Record<string,unknown>;
 
 async function post<T>(body:Body, token?:string):Promise<T> {
+  if (window.madhandDevice?.league) return window.madhandDevice.league<T>(body,token);
   const abort=new AbortController();
   const timeout=window.setTimeout(()=>abort.abort(),2400);
   try {

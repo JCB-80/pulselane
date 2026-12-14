@@ -855,7 +855,9 @@ export class MobileHudOverlay {
             ? `<div style="padding:7px 10px;border-radius:10px;background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.45);font-size:11px;font-weight:800;color:#bae6fd;">${this.shopNotice}</div>`
             : ''
         }
-        ${seasonOffers(this.serverRank.getCached())}
+        ${window.madhandDevice ? `<div class="nb-store-title">${pick('보유 젬으로 꾸미기','Spend earned gems','ジェムでカスタマイズ')}</div>
+          <button id="mh-open-studio" class="nb-btn nb-primary">${pick('꾸미기 열기','Open studio','カスタマイズを開く')}</button>` :
+          `${seasonOffers(this.serverRank.getCached())}
         <div class="nb-store-title">${pick('Google Play 패키지', 'Store Bundles (Google Play)', 'ストアパック (Google Play決済)')}</div>
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${IAP_PRODUCTS.map((p) => {
@@ -881,10 +883,14 @@ export class MobileHudOverlay {
               </div>
             `;
           }).join('')}
-        </div>
+        </div>`}
         </div>
       </div>
     `;
+    this.modalEl.querySelector('#mh-open-studio')?.addEventListener('click', () => {
+      this.closeModal();
+      this.lobbyEl.querySelector<HTMLButtonElement>('#nb-skin-btn')?.click();
+    });
     this.modalEl.querySelectorAll<HTMLButtonElement>('[data-buy-iap]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         this.modalEl.querySelectorAll<HTMLButtonElement>('[data-buy-iap]').forEach(el=>el.disabled=true);
@@ -1178,7 +1184,7 @@ export class MobileHudOverlay {
       <div class="nb-glass nb-card nb-welcome">
         ${wordmark()}
         <p>${edition === 'practice' ? pick('하드코어 5곡 체험 · 진행 기록은 저장되지 않습니다', 'Five Hardcore tracks · Progress is not saved', 'ハードコア全5曲 · 記録は保存されません') :
-          edition === 'offline' ? pick('투어 20곡과 하드코어 5곡을 연주하세요', '20 tour tracks and five Hardcore encores', 'ツアー20曲とハードコア5曲') : pick('계정을 선택하거나 게스트로 바로 연주하세요.', 'Choose an account or play as a guest.', 'ログイン、またはゲストでプレイ。')}</p>
+          edition === 'offline' || window.madhandDevice ? pick('투어 20곡과 하드코어 5곡을 연주하세요', '20 tour tracks and five Hardcore encores', 'ツアー20曲とハードコア5曲') : pick('계정을 선택하거나 게스트로 바로 연주하세요.', 'Choose an account or play as a guest.', 'ログイン、またはゲストでプレイ。')}</p>
         <div id="nb-login-status" role="status"></div>
         <button class="nb-btn" data-first-login="GOOGLE">${pick('Google로 로그인', 'Continue with Google', 'Googleでログイン')}</button>
         <button class="nb-btn" data-first-login="KAKAO">${pick('카카오로 로그인', 'Continue with Kakao', 'Kakaoでログイン')}</button>
