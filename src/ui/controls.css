@@ -414,3 +414,23 @@ html[data-edition] .nb-login .nb-welcome { gap:15px; padding:24px 17px; }
   background:#1d2c44; color:#ccdef7; opacity:1 !important; text-shadow:none;
 }
 .nb-pass-tier button.gold:disabled { color:#f5d7a0; background:#362e2e; }
+
+/* MadHand / 미친손 Commercial Neon Combo, Fever & Tactile Glow Polish */
+.nb-brand {
+  text-shadow: 0 2px 0 #3a528088, 0 0 18px rgba(110, 234, 255, 0.45);
+}
+.nb-brand b {
+  text-shadow: 0 2px 0 #8b1e3f, 0 0 18px rgba(255, 82, 114, 0.55);
+}
+#nb-play-btn:not(.locked) {
+  box-shadow:
+    inset 0 1.5px 0 #fff4dbe8,
+    inset 0 -2px 0 #7a0c3280,
+    0 var(--depth) 0 var(--lip),
+    0 calc(var(--depth) + 1px) 0 var(--bed),
+    0 8px 26px rgba(255, 56, 100, 0.45);
+}
+.nb-dock-btn {
+  min-height: 54px;
+  box-shadow: var(--key-shadow), 0 0 12px rgba(110, 234, 255, 0.08);
+}

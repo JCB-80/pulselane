@@ -19,6 +19,11 @@ export function pick(ko: string, en: string, ja: string): string {
   return LANG === 'ko' ? ko : LANG === 'ja' ? ja : en;
 }
 
+export const APP_TITLE = pick('미친손', 'MadHand', 'マッドハンド');
+if (typeof document !== 'undefined') {
+  document.title = APP_TITLE;
+}
+
 export function fmtPrice(krwLabel: string): string {
   if (LANG === 'ko') return krwLabel;
   const map: Record<string, [string, string]> = {

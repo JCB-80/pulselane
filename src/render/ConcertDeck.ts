@@ -78,7 +78,7 @@ export class ConcertDeck {
     if(this.renderer.getContext().isContextLost())return false;
     if(this.width!==w || this.height!==h || this.horizon!==origin){
       this.width=w; this.height=h; this.horizon=origin;
-      this.renderer.setPixelRatio(Math.min(1.5,Math.max(1,dpr)));
+      this.renderer.setPixelRatio(Math.min(2,Math.max(1,dpr)));
       this.renderer.setSize(w,h,false);
       frameCamera(this.camera,w,h,origin);
     }
