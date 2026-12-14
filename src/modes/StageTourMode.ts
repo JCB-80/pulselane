@@ -13,6 +13,9 @@ export interface LoadedStage {
 }
 
 const scores: Record<string, { tempo: number; grid: BeatGrid }> = { ...recordings, ...hardcore };
+export function recordedBeats(trackId:string):BeatGrid {
+  return scores[trackId]?.grid??[];
+}
 
 export class StageTourMode {
   // Only retain the last recording. Caching every uncompressed stereo track exceeds 500 MB.

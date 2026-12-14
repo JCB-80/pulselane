@@ -16,7 +16,7 @@ const fragmentShader=`
 varying vec3 deck;
 uniform sampler2D venue;
 uniform vec3 heights,releasePower,keyGlow;
-uniform float home,disc,time,phase,preset,fever;
+uniform float home,disc,time,phase,preset,fever,solid;
 float band(float d,float w) {
   float aa=max(.0006,fwidth(d)*.6);
   return 1.-smoothstep(w-aa,w+aa,abs(d));
@@ -52,7 +52,7 @@ void main() {
   col*=1.-.44*seam;
   col+=vec3(.072,.078,.095)*band(tick-.51,.004)*smoothstep(.34,.62,u);
   // One continuous equalizer extrusion for each lane, ending precisely at release.
-  if(u<=tip && d<.39) {
+  if(solid<.5 && u<=tip && d<.39) {
     float along=u/max(tip,.001);
     vec3 tint=ink;
     if(preset>3.5)tint=.58+.42*cos(vec3(.0,2.094,4.188)+lane*2.+along*3.+time*.88);
@@ -83,14 +83,16 @@ void main() {
 }`;
 
 export class GlassTrack {
-  private readonly map=new T.Texture();
+  readonly map=new T.Texture();
   private readonly uniforms={
     venue:{value:this.map},heights:{value:new T.Vector3()},releasePower:{value:new T.Vector3()},
     keyGlow:{value:new T.Vector3()},home:{value:HOME},disc:{value:.32},time:{value:0},
-    phase:{value:0},preset:{value:0},fever:{value:0},
+    solid:{value:0},phase:{value:0},preset:{value:0},fever:{value:0},
   };
   private readonly bed:T.Mesh;
   private plateKey='';
+  private plateWidth=0;
+  private plateHeight=0;
   constructor(scene:T.Scene) {
     const surface=new T.PlaneGeometry(3,HORIZON-HOME).rotateX(-Math.PI/2).translate(0,0,-(HOME+HORIZON)/2);
     this.bed=addMesh(scene,surface,new T.ShaderMaterial({uniforms:this.uniforms,vertexShader,fragmentShader}));
@@ -99,9 +101,16 @@ export class GlassTrack {
   }
 
   update(backdrop:HTMLCanvasElement,plate:string,camera:T.Camera,horizon:number,rig:RailTimeline,
-         bands:Float32Array,style:RailEqId,beat:number,lanes:readonly number[],reduced:boolean,fever:boolean) {
+         bands:Float32Array,style:RailEqId,beat:number,lanes:readonly number[],reduced:boolean,fever:boolean,solid=false) {
     const plateKey=plate+':'+backdrop.width+':'+backdrop.height;
-    if(this.plateKey!==plateKey && backdrop.width>0 && backdrop.height>0) {
+    if((this.plateKey!==plateKey || this.map.image!==backdrop) && backdrop.width>0 && backdrop.height>0) {
+      // WebGL2 allocates immutable storage. The small audition and the game
+      // share materials, but not the pixel dimensions of the backdrop.
+      if(this.plateWidth && (backdrop.width!==this.plateWidth || backdrop.height!==this.plateHeight)) {
+        this.map.dispose();
+      }
+      this.plateWidth=backdrop.width;
+      this.plateHeight=backdrop.height;
       this.map.image=backdrop;
       this.map.needsUpdate=true;
       this.plateKey=plateKey;
@@ -111,6 +120,7 @@ export class GlassTrack {
     this.bed.scale.set(factor,1,factor);
     this.bed.position.y=-.115;
     const u=this.uniforms;
+    u.solid.value=solid?1:0;
     u.disc.value=horizon;
     u.phase.value=reduced?0:beat-Math.floor(beat);
     u.time.value=reduced?0:beat;
@@ -123,5 +133,6 @@ export class GlassTrack {
       u.heights.value.setComponent(i,exit*railReach(rig.stroke[i],power,reduced));
       u.releasePower.value.setComponent(i,reduced?0:rig.launch[i]);
     }
+    return u.heights.value;
   }
 }

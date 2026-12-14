@@ -190,7 +190,7 @@ def main():
         score={'sha256':source_hash if args.inspect else hashlib.sha256(asset.read_bytes()).hexdigest(),
                'originalSha256':source_hash,'originalBpm':tempo,'tempo':target,'grid':grid}
         sections[int(n>20)][track['id']]=score
-        track.update(title=title,artist='PulseLane',genre=track['difficulty'].title(),durationSec=round(duration,5),
+        track.update(title=title,artist='MADHAND',genre=track['difficulty'].title(),durationSec=round(duration,5),
                      sourceBpm=target,speedMult=1,audioUrl='./music/sets/'+filename)
         manifest[str(n)]={'title':title,'stage':n,'file':src.name,'sourceBpm':tempo,'bpm':target,
                           'seconds':track['durationSec'],'rawSeconds':len(original)/RATE,'sourceSha256':source_hash,

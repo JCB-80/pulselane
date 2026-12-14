@@ -1,9 +1,13 @@
+import { SekaiStageRenderer } from '../render/SekaiStageRenderer';
+import { menuHead, insignia } from './MenuChrome';
+import menuStyles from './menus.css?raw';
 import { leaguePanel, seasonOffers } from './LeaguePanel';
 import { lastChance, survivalPanel, type ReviveView } from './SurvivalPanel';
-import { TIERS } from '../gameplay/LeagueRules';
+import { TIERS, accuracyPercent } from '../gameplay/LeagueRules';
 import type { PracticeLoop } from '../services/ServerRankClient';
 import { mountDecorStudio } from './StageStudio';
 import { judgeFeedback, PRESS_LABELS } from '../gameplay/InputFeedback';
+import type { PackPreview } from '../render/PerformancePreview';
 import { mountEffectStudio } from './EffectStudio';
 import { bindControls, icon, wordmark } from './ConsoleControls';
 import leagueStyles from './league.css?raw';
@@ -59,6 +63,7 @@ export interface HudCallbacks {
   onBuyOrEquipNoteSkin: (skinId: NoteSkinId) => string;
   onBuyOrEquipHitSound: (soundId: HitSoundPackId) => string;
   onBuyOrEquipHitEffect: (effectId: HitEffectId) => string;
+  onPreviewPerformance: PackPreview;
   onPreviewRailEq: (id: RailEqId, bpm:number) => void;
   onBuyOrEquipBeamShape: (beamId: BeamShapeId) => string;
   onBuyOrEquipTitle: (titleId: ProfileTitleId) => string;
@@ -294,7 +299,7 @@ export class MobileHudOverlay {
         .nb-res-card .nb-stat-lbl { font-size: 9px; }
       }
     `;
-    style.textContent += controlStyles+'\n'+leagueStyles;
+    style.textContent += controlStyles+'\n'+leagueStyles+'\n'+menuStyles;
     document.head.appendChild(style);
   }
 
@@ -363,6 +368,9 @@ export class MobileHudOverlay {
 
     this.modalEl = document.createElement('div');
     this.modalEl.className = 'nb-layer nb-modal-bg nb-hidden';
+    this.modalEl.addEventListener('keydown',e=>{
+      if(e.key==='Escape' && !e.isComposing)this.closeModal();
+    });
     this.root.appendChild(this.modalEl);
 
     this.loginEl = document.createElement('div');
@@ -618,7 +626,7 @@ export class MobileHudOverlay {
           ${wordmark()}
           <div class="nb-inventory">
             ${srv?.vip ? '<b>VIP</b>' : ''}
-            ${srv?'<b>'+srv.coins.toLocaleString()+' 코인</b>':icon('shield')+'1'}
+            ${srv?icon('coin')+'<b>'+srv.coins.toLocaleString()+' 코인</b>':icon('shield')+'1'}
           </div>
         </div>
         <div class="nb-pills">
@@ -628,7 +636,7 @@ export class MobileHudOverlay {
           <button class="nb-btn" id="nb-settings-btn" aria-label="${pick('설정','Settings','設定')}">${icon('settings')}</button>
         </div>
         <button class="nb-btn nb-ranking-key" id="nb-server-rank-banner" ${srv?'data-server-online':''}>
-          ${icon('trophy')}
+          ${srv?insignia(srv.tier,'lobby'):icon('trophy')}
           <span class="nb-ranking-title">
             <small>${srv?'서버 랭킹 · '+srv.total.toLocaleString()+'명':'시즌 서버 미연결'}
               ${title ? `<b style="color:${title.badgeColor};background:${title.badgeBg};">${locTitle(title.id, title.label, title.desc).name}</b>` : ''}
@@ -767,6 +775,9 @@ export class MobileHudOverlay {
 
   private openModal(type: 'SKIN' | 'SHOP' | 'PASS' | 'SETTINGS' | 'AUTH' | 'RANK'): void {
     this.activeModal = type;
+    this.lobbyEl.inert=true;
+    this.modalEl.setAttribute('role','dialog');
+    this.modalEl.setAttribute('aria-modal','true');
     this.modalEl.classList.remove('nb-hidden');
     if (type === 'SKIN') this.renderSkinModal();
     else if (type === 'SHOP') this.renderShopModal();
@@ -774,16 +785,15 @@ export class MobileHudOverlay {
     else if (type === 'SETTINGS') this.renderSettingsModal();
     else if (type === 'RANK') this.renderRankModal();
     else this.renderAuthModal();
+    this.modalEl.setAttribute('aria-label',this.modalEl.querySelector('h3')?.textContent?.trim()||type);
   }
 
   private renderSeasonPassModal(): void {
     const save = this.storage.getSave();
     this.modalEl.innerHTML = `
-      <div class="nb-glass nb-card" style="max-height:84vh;overflow-y:auto;">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <h3>${icon('pass')} ${pick('리듬 패스', 'Rhythm Pass', 'リズムパス')}</h3>
-          <span class="nb-pill" style="color:#fde047;">XP ${save.seasonXp}</span>
-        </div>
+      <div class="nb-glass nb-card nb-panel nb-pass">
+        ${menuHead('pass',pick('리듬 패스','Rhythm Pass','リズムパス'),`<span class="nb-menu-value">${save.seasonXp.toLocaleString()} XP</span>`)}
+        <div class="nb-menu-body">
         ${
           this.shopNotice
             ? `<div style="padding:7px 10px;border-radius:10px;background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.45);font-size:11px;font-weight:800;color:#bae6fd;">${this.shopNotice}</div>`
@@ -791,10 +801,11 @@ export class MobileHudOverlay {
         }
         ${
           save.seasonPassPremium
-            ? `<div style="padding:7px 10px;border-radius:10px;background:rgba(250,204,21,0.18);border:1px solid rgba(250,204,21,0.55);font-size:11px;font-weight:900;color:#fde047;">👑 ${pick('프리미엄 시즌 패스 활성화 중!', 'Premium Season Pass Active!', 'プレミアムパス有効中！')}</div>`
-            : `<div class="nb-league-brief">무료 보상과 기존 구매자의 꾸미기 보상입니다. 시즌 상품은 상점에서 확인하세요.</div>`
+            ? `<div style="padding:7px 10px;border-radius:10px;background:rgba(250,204,21,0.18);border:1px solid rgba(250,204,21,0.55);font-size:11px;font-weight:900;color:#fde047;">${pick('프리미엄 패스 이용 중', 'Premium Season Pass Active!', 'プレミアムパス有効中！')}</div>`
+            : `<div class="nb-league-brief">연주로 XP를 모아 단계별 보상을 받으세요.</div>`
         }
-        <div style="display:flex;flex-direction:column;gap:6px;">
+        <div class="nb-pass-head"><span>레벨</span><span>무료</span><span>프리미엄</span></div>
+        <div class="nb-pass-list">
           ${SEASON_PASS_TIERS.map((t) => {
             const unlocked = save.seasonXp >= t.xpRequired;
             const freeClaimed = save.claimedFreeTiers.includes(t.level);
@@ -803,19 +814,19 @@ export class MobileHudOverlay {
               <div class="nb-shop-row nb-pass-tier">
                 <div style="min-width:38px;">
                   <div style="font-size:12px;font-weight:900;color:#38bdf8;">Lv.${t.level}</div>
-                  <div style="font-size:9px;color:#94a3b8;">${t.xpRequired} XP</div>
+                  <div style="font-size:10px;color:#b6c7de;">${t.xpRequired} XP</div>
                 </div>
-                <button class="nb-btn nb-buy-pill" data-claim-free="${t.level}" ${!unlocked || freeClaimed ? 'disabled style="opacity:0.45;"' : ''}>
-                  ${freeClaimed ? icon('check') : `${pick('무료', 'Free', '無料')} ${t.freeLabel.replace('💎', icon('gem'))}`}
+                <button class="nb-btn nb-buy-pill" aria-label="레벨 ${t.level} 무료 보상 ${freeClaimed?'수령 완료':t.freeLabel}" data-claim-free="${t.level}" ${!unlocked || freeClaimed ? 'disabled style="opacity:0.45;"' : ''}>
+                  ${freeClaimed ? icon('check') : `${t.freeLabel.replace('💎', icon('gem'))}`}
                 </button>
-                <button class="nb-btn nb-buy-pill gold" data-claim-prem="${t.level}" ${!unlocked || !save.seasonPassPremium || premClaimed ? 'disabled style="opacity:0.45;"' : ''}>
-                  ${premClaimed ? icon('check') : `${pick('프리미엄', 'Prem', '特別')} ${t.premLabel.replace('💎', icon('gem')).replace(/^[🎉🪘🌈]\s/u,'')}`}
+                <button class="nb-btn nb-buy-pill gold" aria-label="레벨 ${t.level} 프리미엄 보상 ${premClaimed?'수령 완료':t.premLabel}" data-claim-prem="${t.level}" ${!unlocked || !save.seasonPassPremium || premClaimed ? 'disabled style="opacity:0.45;"' : ''}>
+                  ${premClaimed ? icon('check') : `${t.premLabel.replace('💎', icon('gem')).replace(/^[🎉🪘🌈]\s/u,'')}`}
                 </button>
               </div>
             `;
           }).join('')}
         </div>
-        <button class="nb-btn nb-sec-btn" id="nb-modal-close">${pick('닫기', 'Close', '閉じる')}</button>
+        </div>
       </div>
     `;
     this.modalEl.querySelectorAll<HTMLButtonElement>('[data-claim-free]').forEach((btn) => {
@@ -836,18 +847,16 @@ export class MobileHudOverlay {
   private renderShopModal(): void {
     const save = this.storage.getSave();
     this.modalEl.innerHTML = `
-      <div class="nb-glass nb-card" style="max-height:84vh;overflow-y:auto;">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <h3>${icon('shop')} ${pick('오버드라이브 상점', 'Overdrive Shop', 'オーバードライブショップ')}</h3>
-          <span class="nb-pill">${icon('gem')} ${save.gems.toLocaleString()}</span>
-        </div>
+      <div class="nb-glass nb-card nb-panel nb-store">
+        ${menuHead('shop',pick('상점','Shop','ショップ'),`<span class="nb-menu-value">${icon('gem')}${save.gems.toLocaleString()}</span>`)}
+        <div class="nb-menu-body">
         ${
           this.shopNotice
             ? `<div style="padding:7px 10px;border-radius:10px;background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.45);font-size:11px;font-weight:800;color:#bae6fd;">${this.shopNotice}</div>`
             : ''
         }
         ${seasonOffers(this.serverRank.getCached())}
-        <div style="font-size:11px;font-weight:800;color:#facc15;margin-top:4px;">${pick('스토어 패키지 (Google Play 결제)', 'Store Bundles (Google Play)', 'ストアパック (Google Play決済)')}</div>
+        <div class="nb-store-title">${pick('Google Play 패키지', 'Store Bundles (Google Play)', 'ストアパック (Google Play決済)')}</div>
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${IAP_PRODUCTS.map((p) => {
             const lp = locIap(p.sku, p.title, p.desc, p.badge);
@@ -856,14 +865,14 @@ export class MobileHudOverlay {
               (p.kind === 'SEASON_PASS' && save.seasonPassPremium);
             const first2x = p.kind === 'GEM_PACK' && !save.firstGemPurchaseDone;
             const badgeHtml = first2x
-              ? `<span class="nb-stage-tag" style="color:#fde047;background:rgba(244,63,94,0.35);">🔥 ${pick('첫결제 2배', '1st Buy 2x', '初回2倍')}</span>`
+              ? `<span class="nb-stage-tag" style="color:#fde047;background:rgba(244,63,94,0.35);">${pick('첫 결제 2배', '1st Buy 2x', '初回2倍')}</span>`
               : lp.badge
                 ? `<span class="nb-stage-tag" style="color:#fde047;background:rgba(250,204,21,0.2);">${lp.badge}</span>`
                 : '';
             return `
               <div class="nb-shop-row ${p.kind === 'VIP_PASS' || p.kind === 'SEASON_PASS' ? 'vip' : ''}">
                 <div class="nb-shop-info">
-                  <div class="nb-shop-name"><span>${keepGems(lp.title)}</span>${badgeHtml}</div>
+                  <div class="nb-shop-name"><span>${keepGems(lp.title.replace(/^[^\p{L}\p{N}]+/u,'').replace(' (우퍼+조명+EQ)',''))}</span>${badgeHtml}</div>
                   <div class="nb-shop-desc">${keepGems(lp.desc)}</div>
                 </div>
                 <button class="nb-btn nb-buy-pill ${p.kind === 'VIP_PASS' || p.kind === 'SEASON_PASS' ? 'gold' : ''}" data-buy-iap="${p.sku}" ${ownedPass || !window.AndroidBilling ? 'disabled style="opacity:0.65;"' : ''}>
@@ -873,7 +882,7 @@ export class MobileHudOverlay {
             `;
           }).join('')}
         </div>
-        <button class="nb-btn nb-sec-btn" id="nb-modal-close">${pick('닫기', 'Close', '閉じる')}</button>
+        </div>
       </div>
     `;
     this.modalEl.querySelectorAll<HTMLButtonElement>('[data-buy-iap]').forEach((btn) => {
@@ -914,6 +923,7 @@ export class MobileHudOverlay {
     window.clearTimeout(this.rankTimer);
     if (this.activeModal === 'SETTINGS') this.cb.onStopCalibrate();
     this.activeModal = 'NONE';
+    this.lobbyEl.inert=false;
     this.modalEl.classList.add('nb-hidden');
     this.renderLobby();
   }
@@ -942,34 +952,22 @@ export class MobileHudOverlay {
       this.decorTab === 'DECORS'
         ? `<div class="nb-decors"></div>${ballSkinsHtml}`
         : this.decorTab === 'NOTES'
-          ? `<div style="font-size:11px;font-weight:800;color:#38bdf8;">${pick('프리미엄 네온 바 모양 7종 (내려오는 노트 실루엣 즉시 변경!)', '7 Premium Neon Bar Shapes (Instant silhouette swap!)', 'プレミアムノーツ形状 7種 (落下バーの形を即時変更！)')}</div>
+          ? `<div class="nb-store-title">${pick('노트 디자인', '7 Premium Neon Bar Shapes (Instant silhouette swap!)', 'プレミアムノーツ形状 7種 (落下バーの形を即時変更！)')}</div>
              <div style="display:flex;flex-direction:column;gap:6px;">
                ${NOTE_SKINS.map((ns) => {
                  const owned = save.unlockedNoteSkins.includes(ns.id);
                  const eq = save.equippedNoteSkin === ns.id;
                  const ln = locNoteSkin(ns.id, ns.name, ns.desc);
-                 const svgMap: Record<NoteSkinId, string> = {
-                   classic_neon: `<rect x="4" y="6" width="44" height="14" rx="4" fill="#22d3ee" fill-opacity="0.7" stroke="#cffafe" stroke-width="2"/>`,
-                   crystal_glass: `<polygon points="10,5 42,5 48,11 48,15 42,21 10,21 4,15 4,11" fill="#38bdf8" fill-opacity="0.6" stroke="#ffffff" stroke-width="1.8"/>`,
-                   neon_capsule: `<rect x="4" y="6" width="44" height="14" rx="7" fill="#f472b6" fill-opacity="0.78" stroke="#fbcfe8" stroke-width="2"/><rect x="11" y="9" width="30" height="3" rx="1.5" fill="#ffffff"/>`,
-                   cyber_blade: `<polygon points="12,5 40,5 49,13 40,21 12,21 3,13" fill="#a855f7" fill-opacity="0.85" stroke="#ffffff" stroke-width="1.8"/>`,
-                   chevron_wing: `<polygon points="4,6 26,11 48,6 44,17 26,22 8,17" fill="#fbbf24" fill-opacity="0.82" stroke="#ffffff" stroke-width="1.8"/>`,
-                   star_jewel: `<rect x="4" y="6" width="44" height="14" rx="4" fill="#f472b6" fill-opacity="0.72" stroke="#fef08a" stroke-width="1.8"/><polygon points="26,5 28.5,10.5 34,13 28.5,15.5 26,21 23.5,15.5 18,13 23.5,10.5" fill="#ffffff"/>`,
-                   holo_rainbow: `<rect x="8" y="6" width="36" height="14" rx="4" fill="url(#holoG)" stroke="#ffffff" stroke-width="1.8"/><rect x="2" y="10" width="4" height="6" fill="#fff"/><rect x="46" y="10" width="4" height="6" fill="#fff"/>`,
-                 };
                  return `
                    <div class="nb-shop-row ${eq ? 'vip' : ''}">
                      <div style="display:flex;align-items:center;gap:9px;min-width:0;">
-                       <svg width="52" height="26" viewBox="0 0 52 26" style="flex-shrink:0;filter:drop-shadow(0 0 6px rgba(56,189,248,0.65));">
-                         <defs><linearGradient id="holoG" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#22d3ee"/><stop offset="50%" stop-color="#f472b6"/><stop offset="100%" stop-color="#fde047"/></linearGradient></defs>
-                         ${svgMap[ns.id]}
-                       </svg>
+                       <canvas class="nb-note-sample" width="240" height="156" data-sample="${ns.id}" aria-hidden="true"></canvas>
                        <div style="min-width:0;">
-                         <div style="font-size:12px;font-weight:900;">${ns.icon} ${ln.name}</div>
-                         <div style="font-size:10px;color:#94a3b8;margin-top:2px;">${ln.desc}</div>
+                         <div class="nb-shop-name">${ln.name}</div>
+                         <div class="nb-shop-desc">${ln.desc}</div>
                        </div>
                      </div>
-                     <button class="nb-btn nb-buy-pill ${eq ? 'gold' : ''}" data-nskin="${ns.id}">
+                     <button class="nb-btn nb-buy-pill ${eq ? 'gold' : ''}" data-nskin="${ns.id}" ${eq?'disabled':''}>
                        ${eq ? pick('장착 중', 'Equipped', '装備中') : owned ? pick('장착하기', 'Equip', '装備する') : `${icon('gem')} ${ns.priceGems}`}
                      </button>
                    </div>
@@ -978,7 +976,7 @@ export class MobileHudOverlay {
              </div>`
           : this.decorTab === 'EFFECTS'
             ? `<section class="nb-fx"></section>
-               <div style="font-size:11px;font-weight:800;color:#f472b6;margin-top:8px;">👑 ${pick('랭킹판 발광 칭호 & 프레임', 'Glowing Rank Titles & Frames', 'ランキング発光称号＆枠')}</div>
+               <div style="font-size:11px;font-weight:800;color:#f472b6;margin-top:8px;">${pick('칭호와 프레임', 'Glowing Rank Titles & Frames', 'ランキング発光称号＆枠')}</div>
                <div style="display:flex;flex-direction:column;gap:6px;">
                  ${PROFILE_TITLE_CATALOG.map((tl) => {
                    const owned = save.unlockedTitles.includes(tl.id);
@@ -997,7 +995,7 @@ export class MobileHudOverlay {
                    `;
                  }).join('')}
                </div>`
-            : `<div style="font-size:11px;font-weight:800;color:#f472b6;">${pick('커스텀 타격음 팩 4종', '4 Custom Hit-Sound Packs', 'カスタム打鍵音 4種')}</div>
+            : `<div class="nb-store-title">${pick('타격음', '4 Custom Hit-Sound Packs', 'カスタム打鍵音 4種')}</div>
              <div style="display:flex;flex-direction:column;gap:6px;">
                ${HIT_SOUND_PACKS.map((sp) => {
                  const owned = save.unlockedHitSounds.includes(sp.id);
@@ -1006,8 +1004,8 @@ export class MobileHudOverlay {
                  return `
                    <div class="nb-shop-row ${eq ? 'vip' : ''}">
                      <div>
-                       <div style="font-size:12px;font-weight:900;">${sp.icon} ${ls.name}</div>
-                       <div style="font-size:10px;color:#94a3b8;margin-top:2px;">${ls.desc}</div>
+                       <div class="nb-shop-name">${icon('sound')} ${ls.name}</div>
+                       <div class="nb-shop-desc">${ls.desc}</div>
                      </div>
                      <button class="nb-btn nb-buy-pill ${eq ? 'gold' : ''}" data-hsound="${sp.id}">
                        ${eq ? pick('적용 중', 'Active', '適用中') : owned ? pick('적용하기', 'Apply', '適用する') : pick(`${sp.priceGems}젬 구매`, `Buy · ${sp.priceGems} 💎`, `${sp.priceGems}ジェム`)}
@@ -1018,25 +1016,23 @@ export class MobileHudOverlay {
              </div>`;
 
     this.modalEl.innerHTML = `
-      <div class="nb-glass nb-card nb-studio">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <h3>${icon('studio')} ${pick('스테이지 꾸미기', 'Stage Studio', 'ステージ設定')}</h3>
-          <span class="nb-pill">${icon('gem')} <span data-studio-balance>${save.gems.toLocaleString()}</span></span>
-          <button class="nb-btn nb-pill" id="nb-close-studio" aria-label="${pick('닫기', 'Close', '閉じる')}">${icon('close')}</button>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;">
+      <div class="nb-glass nb-card nb-panel nb-studio">
+        ${menuHead('studio',pick('무대 꾸미기','Studio','ステージ設定'),`<span class="nb-menu-value">${icon('gem')}<span data-studio-balance>${save.gems.toLocaleString()}</span></span>`,'nb-close-studio')}
+        <div class="nb-studio-tabs">
           <button class="nb-btn nb-tab ${this.decorTab === 'DECORS' ? 'active' : ''}" id="nb-dtab-decors">${pick('주변', 'Stage', '演出')}</button>
           <button class="nb-btn nb-tab ${this.decorTab === 'NOTES' ? 'active' : ''}" id="nb-dtab-notes">${pick('노트', 'Notes', 'ノーツ')}</button>
           <button class="nb-btn nb-tab ${this.decorTab === 'EFFECTS' ? 'active' : ''}" id="nb-dtab-effects">${pick('이펙트', 'FX', '光柱')}</button>
           <button class="nb-btn nb-tab ${this.decorTab === 'SOUNDS' ? 'active' : ''}" id="nb-dtab-sounds">${pick('키음', 'SFX', '効果音')}</button>
         </div>
+        <div class="nb-menu-body">
         ${
           this.shopNotice
             ? `<div style="padding:7px 10px;border-radius:10px;background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.45);font-size:11px;font-weight:800;color:#bae6fd;">${this.shopNotice}</div>`
             : ''
         }
         ${tabBody}
-        <button class="nb-btn nb-sec-btn" id="nb-modal-close">${pick('닫기', 'Close', '閉じる')}</button>
+        <button class="nb-btn nb-sec-btn" id="nb-modal-close">${pick('꾸미기 완료','Done','完了')}</button>
+        </div>
       </div>
     `;
     this.modalEl.querySelector('#nb-close-studio')!.addEventListener('click', () => this.closeModal());
@@ -1059,6 +1055,13 @@ export class MobileHudOverlay {
     const selected = BUILTIN_TRACKS.find(t=>t.id===this.selectedTrackId) ?? BUILTIN_TRACKS[0];
     const decors = this.modalEl.querySelector<HTMLElement>('.nb-decors');
     if (decors) mountDecorStudio(decors,save,selected,this.cb.onBuyOrToggleDecor);
+    this.modalEl.querySelectorAll<HTMLCanvasElement>('[data-sample]').forEach((canvas,i)=>{
+      const c=canvas.getContext('2d');
+      if(!c)return;
+      c.scale(3,3);
+      const color=['#35dbff','#4ca9fa','#fe73c8','#9b75fc','#ffb636','#f95fc8','#29ecff'][i];
+      SekaiStageRenderer.drawNoteBar(c,0,80,24,.78,color,'#ffffff',false,canvas.dataset.sample as NoteSkinId,1.16);
+    });
     this.modalEl.querySelectorAll<HTMLButtonElement>('[data-nskin]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.shopNotice = this.cb.onBuyOrEquipNoteSkin(btn.dataset.nskin as NoteSkinId);
@@ -1077,7 +1080,11 @@ export class MobileHudOverlay {
         const result = this.storage.buyOrEquipRailEq(id);
         if (result.ok) this.renderLobby();
         return result.msg;
-      }, this.cb.onPreviewRailEq, selected.bpm);
+      }, this.cb.onPreviewRailEq, selected, this.cb.onPreviewPerformance, id => {
+        const result=this.storage.setPerformancePack(id);
+        if(result.ok)this.renderLobby();
+        return result.msg;
+      });
     this.modalEl.querySelectorAll<HTMLButtonElement>('[data-ptitle]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.shopNotice = this.cb.onBuyOrEquipTitle(btn.dataset.ptitle as ProfileTitleId);
@@ -1097,32 +1104,34 @@ export class MobileHudOverlay {
     const save = this.storage.getSave();
     const syncMs = Math.round(save.syncOffsetSec * 1000);
     this.modalEl.innerHTML = `
-      <div class="nb-glass nb-card">
-        <h3>${icon('settings')} ${pick('타이밍과 노트 속도', 'Sync & Speed Settings', 'タイミング＆速度設定')}</h3>
+      <div class="nb-glass nb-card nb-panel nb-settings">
+        ${menuHead('settings',pick('연주 설정','Play settings','演奏設定'))}
+        <div class="nb-menu-body">
         <div class="nb-slider-row">
           <div style="display:flex;justify-content:space-between;">
             <span>${icon('sound')} ${pick('오디오 싱크', 'Audio Sync Offset', 'オーディオ遅延補正')}</span>
             <strong id="nb-sync-val">${syncMs >= 0 ? '+' : ''}${syncMs} ms</strong>
           </div>
-          <input type="range" id="nb-sync-range" min="-200" max="200" step="5" value="${syncMs}">
+          <input aria-label="오디오 싱크" type="range" id="nb-sync-range" min="-200" max="200" step="5" value="${syncMs}">
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="nb-cal-keys">
           <button class="nb-btn nb-sec-btn" id="nb-cal-start">${pick('보정음 시작', 'Start 4-Tap Beep', '4タップ調整開始')}</button>
-          <button class="nb-btn nb-play-btn" style="padding:10px;font-size:13px;" id="nb-cal-tap">${pick('박자에 맞춰 탭', 'Tap on Beat!', 'リズムに合わせてタップ')}</button>
+          <button class="nb-btn nb-primary" id="nb-cal-tap">${pick('박자에 맞춰 탭', 'Tap on Beat!', 'リズムに合わせてタップ')}</button>
         </div>
-        <div id="nb-cal-msg" style="font-size:11px;color:#94a3b8;text-align:center;">${pick('비프음에 맞춰 4번 탭하면 자동 보정됩니다.', 'Tap 4 times on the beep to auto-calibrate.', 'ビープ音に合わせて4回タップで自動補正します。')}</div>
+        <div id="nb-cal-msg" style="font-size:11px;color:#94a3b8;text-align:center;">${pick('보정음을 켜고 박자에 맞춰 네 번 누르세요.', 'Tap 4 times on the beep to auto-calibrate.', 'ビープ音に合わせて4回タップで自動補正します。')}</div>
 
         <div class="nb-slider-row" style="margin-top:4px;">
           <div style="display:flex;justify-content:space-between;">
             <span>${icon('bolt')} ${pick('노트 낙하 속도', 'Note Fall Speed', 'ノーツ落下速度')}</span>
             <strong id="nb-sens-val">${save.noteSpeed.toFixed(1)}</strong>
           </div>
-          <input type="range" id="nb-sens-range" min="6.0" max="12.0" step="0.5" value="${save.noteSpeed}">
+          <input aria-label="노트 낙하 속도" type="range" id="nb-sens-range" min="6.0" max="12.0" step="0.5" value="${save.noteSpeed}">
         </div>
-        <button class="nb-btn nb-sec-btn" id="nb-modal-close">${pick('저장 후 닫기', 'Save & Close', '保存して閉じる')}</button>
+        <button class="nb-btn nb-primary" id="nb-settings-done">${icon('check')}${pick('설정 완료','Done','完了')}</button>
+        </div>
       </div>
     `;
-
+    this.modalEl.querySelector('#nb-settings-done')!.addEventListener('click',()=>this.closeModal());
     const syncRange = this.modalEl.querySelector<HTMLInputElement>('#nb-sync-range')!;
     const syncVal = this.modalEl.querySelector<HTMLElement>('#nb-sync-val')!;
     syncRange.addEventListener('input', () => {
@@ -1207,15 +1216,14 @@ export class MobileHudOverlay {
       { id: 'APPLE', label: pick('Apple로 로그인', 'Continue with Apple', 'Appleでログイン'), bg: '#0f172a', color: '#ffffff', border: '1px solid rgba(255,255,255,0.28)' },
     ];
     this.modalEl.innerHTML = `
-      <div class="nb-glass nb-card">
-        <h3>${icon('user')} ${pick('계정 및 랭킹 닉네임', 'Account & Ranking Profile', 'アカウント＆ランキング名')}</h3>
-        <div style="font-size:12px;color:#94a3b8;line-height:1.45;">
-          ${pick('현재 로그인', 'Signed in', '現在')}: <strong style="color:#38bdf8;">${profile.nickname}</strong> (${profile.provider})<br/>
-          ${pick('로그인한 계정과 닉네임이 실시간 서버 랭킹에 바로 반영됩니다.', 'Your linked account & nickname are used on the live global leaderboard.', '連携アカウントとニックネームがリアルタイムランキングに反映されます。')}
-        </div>
-        <div style="display:flex;gap:6px;">
-          <input id="nb-nick-input" type="text" maxlength="16" value="${profile.nickname.replace(/"/g, '&quot;')}" placeholder="${pick('랭킹 닉네임 입력', 'Ranking nickname', 'ニックネーム')}" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid rgba(56,189,248,0.4);background:rgba(15,23,42,0.9);color:#f8fafc;font-size:13px;font-weight:700;outline:none;pointer-events:auto;" />
-          <button class="nb-btn" id="nb-nick-save" style="padding:10px 14px;border-radius:10px;background:#0284c7;color:#fff;font-weight:800;font-size:12px;">${pick('저장', 'Save', '保存')}</button>
+      <div class="nb-glass nb-card nb-panel nb-profile">
+        ${menuHead('user',pick('프로필','Profile','プロフィール'))}
+        <div class="nb-menu-body">
+        <div class="nb-profile-id">${icon('user')}<div><b id="nb-profile-name"></b><small>${profile.provider==='GUEST'?pick('게스트','Guest','ゲスト'):profile.provider}</small></div></div>
+        <label for="nb-nick-input">${pick('랭킹 닉네임','Ranking name','ランキング名')}</label>
+        <div class="nb-name-row">
+          <input id="nb-nick-input" type="text" maxlength="16" autocomplete="off" placeholder="${pick('닉네임 입력','Enter nickname','ニックネーム')}" />
+          <button class="nb-btn nb-primary" id="nb-nick-save">${pick('저장','Save','保存')}</button>
         </div>
         ${providers
           .map(
@@ -1223,9 +1231,11 @@ export class MobileHudOverlay {
               `<button class="nb-btn" data-prov="${p.id}" style="padding:12px;border-radius:12px;font-weight:800;font-size:13px;background:${p.bg};color:${p.color};${p.border ? `border:${p.border};` : ''}">${p.label}</button>`
           )
           .join('')}
-        <button class="nb-btn nb-sec-btn" id="nb-modal-close">${pick('닫기', 'Close', '閉じる')}</button>
+        </div>
       </div>
     `;
+    this.modalEl.querySelector('#nb-profile-name')!.textContent=profile.nickname;
+    this.modalEl.querySelector<HTMLInputElement>('#nb-nick-input')!.value=profile.nickname;
     this.modalEl.querySelector('#nb-nick-save')!.addEventListener('click', () => {
       const inp = this.modalEl.querySelector<HTMLInputElement>('#nb-nick-input')!;
       this.auth.updateNickname(inp.value);
@@ -1254,7 +1264,7 @@ export class MobileHudOverlay {
     const curTrack = curTrackIdx >= 0 ? BUILTIN_TRACKS[curTrackIdx] : BUILTIN_TRACKS[0];
     const nextTrack = curTrackIdx >= 0 && curTrackIdx + 1 < BUILTIN_TRACKS.length ? BUILTIN_TRACKS[curTrackIdx + 1] : null;
     const totalNotes = Math.max(1, res.perfects + res.greats + res.goods + res.bads + res.misses);
-    const accPct = Math.round(((res.perfects + res.greats * 0.7 + res.goods * 0.4) / totalNotes) * 100);
+    const accPct = accuracyPercent(res.perfects,res.greats,res.goods,totalNotes);
 
     const rankLetter = !res.cleared
       ? 'C'
@@ -1275,15 +1285,9 @@ export class MobileHudOverlay {
             : rankLetter === 'B'
               ? 'linear-gradient(135deg,#38bdf8,#6366f1)'
               : 'linear-gradient(135deg,#64748b,#334155)';
-    const stars = !res.cleared ? 1 : rankLetter === 'S+' || rankLetter === 'S' ? 3 : rankLetter === 'A' ? 2 : 1;
+    const stars = !res.cleared ? 0 : rankLetter === 'S+' || rankLetter === 'S' ? 3 : rankLetter === 'A' ? 2 : 1;
 
-    const titleHtml = res.isAllPerfect
-      ? `<div style="display:inline-block;padding:4px 14px;border-radius:999px;background:linear-gradient(90deg,rgba(250,204,21,0.28),rgba(244,114,182,0.32),rgba(34,211,238,0.28));border:1px solid #fde047;color:#fef08a;font-size:13px;font-weight:900;letter-spacing:1px;">🌈 ${pick('ALL PERFECT! 완벽한 공연!', 'ALL PERFECT! FLAWLESS SHOW!', 'ALL PERFECT! 完璧なライブ！')}</div>`
-      : res.isFullCombo
-        ? `<div style="display:inline-block;padding:4px 14px;border-radius:999px;background:rgba(244,114,182,0.28);border:1px solid #f472b6;color:#fbcfe8;font-size:13px;font-weight:900;letter-spacing:1px;">✨ ${pick('FULL COMBO! 환상적인 리듬!', 'FULL COMBO! AMAZING RHYTHM!', 'FULL COMBO! 最高のリズム！')}</div>`
-        : res.cleared
-          ? `<div style="display:inline-block;padding:4px 14px;border-radius:999px;background:rgba(56,189,248,0.24);border:1px solid #38bdf8;color:#bae6fd;font-size:13px;font-weight:900;letter-spacing:1px;">🎉 ${pick('LIVE CLEAR! 신나는 완주!', 'LIVE CLEAR! GREAT SHOW!', 'LIVE CLEAR! ナイス演奏！')}</div>`
-          : `<div style="display:inline-block;padding:4px 14px;border-radius:999px;background:rgba(244,63,94,0.24);border:1px solid #fb7185;color:#fecdd3;font-size:13px;font-weight:900;">💔 ${pick('아쉽다! 다시 도전해 보세요!', 'SO CLOSE! TRY AGAIN!', '惜しい！もう一度挑戦！')}</div>`;
+    const titleHtml = '<div class="nb-result-title">'+(!res.cleared?'LIVE FAILED':res.isAllPerfect?'ALL PERFECT':res.isFullCombo?'FULL COMBO':'LIVE CLEAR')+'</div>';
 
     const confettiCols = ['#22d3ee', '#f472b6', '#fde047', '#34d399', '#a855f7', '#fb923c'];
     const confettiHtml = res.cleared
@@ -1313,16 +1317,16 @@ export class MobileHudOverlay {
               (idx) =>
                 `<span class="nb-res-star" style="animation-delay:${(0.14 + idx * 0.14).toFixed(2)}s;${
                   idx < stars ? '' : 'filter:grayscale(1) opacity(0.28);'
-                }">⭐</span>`
+                }">${icon('star')}</span>`
             )
             .join('')}
         </div>
         <div id="nb-res-score-roll" style="font-size:40px;font-weight:900;letter-spacing:0.5px;background:linear-gradient(90deg,#ffffff,#67e8f9,#fde047);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 14px rgba(56,189,248,0.55));">0</div>
         <div class="nb-res-pills">
-          <span class="nb-res-pill" id="nb-season-result">${res.settlement?'정산 중':res.cleared?'개인 기록':res.gemsEarned>0?'기본 참여 보상':'보상 없음'}</span>
-          <span class="nb-res-pill" style="color:#f472b6;border-color:rgba(244,114,182,0.5);">🔥 ${res.maxCombo} COMBO</span>
-          <span class="nb-res-pill" style="color:#67e8f9;border-color:rgba(34,211,238,0.5);">🎯 ${accPct}%</span>
-          <span class="nb-res-pill" style="color:#6ee7b7;border-color:rgba(52,211,153,0.55);background:rgba(16,185,129,0.22);">💎 +${res.gemsEarned}</span>
+          <span class="nb-res-pill" role="status" id="nb-season-result">${res.settlement?'정산 중':res.cleared?'개인 기록':res.gemsEarned>0?'기본 참여 보상':'보상 없음'}</span>
+          <span class="nb-res-pill" style="color:#f472b6;border-color:rgba(244,114,182,0.5);">${icon('bolt')} ${res.maxCombo} COMBO</span>
+          <span class="nb-res-pill" id="nb-res-accuracy" style="color:#67e8f9;border-color:rgba(34,211,238,0.5);">정확도 ${accPct}%</span>
+          <span class="nb-res-pill" style="color:#6ee7b7;border-color:rgba(52,211,153,0.55);background:rgba(16,185,129,0.22);">${icon('gem')} +${res.gemsEarned}</span>
         </div>
         ${res.timing ? `<div id="nb-timing-summary" style="text-align:center;font-size:11px;color:#dbeafe;font-weight:700;word-break:keep-all;">
           ${pick('평균 오차', 'Avg. error', '平均誤差')} ${res.timing.meanErrorMs} ms ·
@@ -1335,12 +1339,12 @@ export class MobileHudOverlay {
           <div class="nb-stat-box" style="border-color:rgba(192,132,252,0.35);"><div class="nb-stat-num" style="font-size:15px;color:#c084fc;">${res.bads}</div><div class="nb-stat-lbl">BAD</div></div>
           <div class="nb-stat-box" style="border-color:rgba(251,113,133,0.35);"><div class="nb-stat-num" style="font-size:15px;color:#fb7185;">${res.misses}</div><div class="nb-stat-lbl">MISS</div></div>
         </div>
-        <div style="display:grid;grid-template-columns:${nextTrack && res.cleared ? '0.9fr 0.9fr 1.4fr' : '1fr 1.5fr'};gap:6px;margin-top:2px;">
-          <button class="nb-btn nb-sec-btn" id="nb-res-lobby" style="padding:12px 4px;font-size:12px;">${pick('로비로', 'Lobby', 'ロビー')}</button>
-          <button class="nb-btn nb-sec-btn" id="nb-res-retry" style="padding:12px 4px;font-size:12px;border-color:rgba(56,189,248,0.55);color:#bae6fd;">↻ ${pick('다시', 'Retry', 'リトライ')}</button>
+        <div class="nb-result-actions" style="display:grid;grid-template-columns:${nextTrack && res.cleared ? '0.9fr 0.9fr 1.4fr' : '1fr 1.5fr'};gap:6px;margin-top:2px;">
+          <button class="nb-btn nb-sec-btn" id="nb-res-lobby" style="padding:12px 4px;font-size:12px;">${icon('home')}${pick('로비', 'Lobby', 'ロビー')}</button>
+          <button class="nb-btn nb-sec-btn" id="nb-res-retry" style="padding:12px 4px;font-size:12px;border-color:rgba(56,189,248,0.55);color:#bae6fd;">${icon('reset')}${pick('다시', 'Retry', 'リトライ')}</button>
           ${
             nextTrack && res.cleared
-              ? `<button class="nb-btn nb-play-btn" id="nb-res-next" style="font-size:13px;padding:12px 6px;letter-spacing:0;">▶ ${pick('다음 곡', 'Next Song', '次の曲')}</button>`
+              ? `<button class="nb-btn nb-play-btn" id="nb-res-next" style="font-size:13px;padding:12px 6px;letter-spacing:0;">${icon('play')}${pick('다음 곡', 'Next Song', '次の曲')}</button>`
               : ''
           }
         </div>
@@ -1359,7 +1363,15 @@ export class MobileHudOverlay {
 
     const receipt=this.resultEl.querySelector<HTMLElement>('#nb-season-result')!;
     if(res.settlement)void res.settlement.then(r=>{
-      if(receipt.isConnected)receipt.textContent=r?TIERS[r.tier]+' '+r.rank+'위 · +'+r.earned.toLocaleString()+' 코인':'시즌 정산 미확인';
+      if(receipt.isConnected) {
+        if(!r)receipt.textContent='시즌 정산 미확인';
+        else {
+          const notes={paid:'',revived:'부활 사용',accuracy:'정확도 85% 미만',daily:'오늘 보상 종료',reserve:'잔액 한도'};
+          const reason=notes[r.reason];
+          receipt.textContent=TIERS[r.tier]+' '+r.rank+'위 · +'+r.earned.toLocaleString()+' 코인'+(reason?' · '+reason:'');
+          if(Number.isFinite(r.precision))this.resultEl.querySelector('#nb-res-accuracy')!.textContent='정확도 '+r.precision+'%';
+        }
+      }
       if (r) void this.syncServerRank();
     });
     this.resultEl.querySelector('#nb-res-lobby')!.addEventListener('click', () => this.cb.onReturnLobby());

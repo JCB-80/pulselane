@@ -1,9 +1,12 @@
 import {
   BUILTIN_TRACKS,
   GAME_CONFIG,
+  NOTE_SKINS,
   SEASON_PASS_TIERS,
   STAGE_DECORS,
   RAIL_EQS,
+  PERFORMANCE_PACKS,
+  type PerformancePackId,
   type RailEqId,
   type BeamShapeId,
   type HitEffectId,
@@ -36,6 +39,8 @@ export interface PlayerSaveData {
   unlockedHitSounds: HitSoundPackId[];
   equippedHitEffect: HitEffectId;
   unlockedHitEffects: HitEffectId[];
+  equippedPerformancePack: PerformancePackId | null;
+  unlockedPerformancePacks: PerformancePackId[];
   equippedBeamShape: BeamShapeId;
   equippedRailEq: RailEqId;
   unlockedRailEqs: RailEqId[];
@@ -73,7 +78,12 @@ export class OfflineStorage {
         const parsed = JSON.parse(raw) as Partial<PlayerSaveData>;
         const unlockedRailEqs = RAIL_EQS.filter(s => s.priceGems === 0 ||
           (Array.isArray(parsed.unlockedRailEqs) && parsed.unlockedRailEqs.includes(s.id))).map(s => s.id);
+        const unlockedPerformancePacks = PERFORMANCE_PACKS.filter(pack =>
+          Array.isArray(parsed.unlockedPerformancePacks) && parsed.unlockedPerformancePacks.includes(pack.id)
+        ).map(pack => pack.id);
         return {
+          unlockedPerformancePacks,
+          equippedPerformancePack: unlockedPerformancePacks.find(id => id === parsed.equippedPerformancePack) ?? null,
           unlockedRailEqs,
           equippedRailEq: unlockedRailEqs.find(id => id === parsed.equippedRailEq) ?? 'eq_neon',
           gems: typeof parsed.gems === 'number' ? parsed.gems : 120,
@@ -139,6 +149,8 @@ export class OfflineStorage {
       unlockedHitSounds: ['piano_soft'],
       equippedHitEffect: 'neon_ring',
       unlockedHitEffects: ['neon_ring'],
+      equippedPerformancePack: null,
+      unlockedPerformancePacks: [],
       equippedBeamShape: 'classic_beam',
       equippedRailEq: 'eq_neon',
       unlockedRailEqs: ['eq_neon'],
@@ -286,17 +298,13 @@ export class OfflineStorage {
   }
 
   buyOrEquipNoteSkin(id: NoteSkinId, priceGems: number): { ok: boolean; msg: string } {
-    if (this.data.unlockedNoteSkins.includes(id)) {
-      this.data.equippedNoteSkin = id;
-      this.persist();
-      return { ok: true, msg: '노트 스킨을 장착했습니다!' };
-    }
-    if (this.data.gems < priceGems) return { ok: false, msg: `젬이 부족합니다! (필요: 💎 ${priceGems})` };
-    this.data.gems -= priceGems;
-    this.data.unlockedNoteSkins.push(id);
-    this.data.equippedNoteSkin = id;
-    this.persist();
-    return { ok: true, msg: '노트 스킨 구매 & 장착 완료!' };
+    const spec=NOTE_SKINS.find(s=>s.id===id);
+    if(!spec || spec.priceGems!==priceGems)return {ok:false,msg:'상품과 가격을 다시 확인하세요.'};
+    const items=this.data.unlockedNoteSkins;
+    const owned=items.includes(id);
+    return this.equipCosmetic(owned?0:spec.priceGems,{
+      equippedNoteSkin:id,unlockedNoteSkins:owned?items:[...items,id],
+    },owned?'노트 스킨을 장착했습니다.':'노트 스킨을 구매하고 장착했습니다.');
   }
 
   buyOrEquipHitSound(id: HitSoundPackId, priceGems: number): { ok: boolean; msg: string } {
@@ -330,10 +338,23 @@ export class OfflineStorage {
     }, owned ? '히트 이펙트를 적용했습니다!' : '히트 이펙트 구매 & 적용 완료!');
   }
 
+  setPerformancePack(id: PerformancePackId | null): { ok: boolean; msg: string } {
+    if (id === null) return this.equipCosmetic(0, { equippedPerformancePack: null }, '이전 빛기둥과 EQ를 다시 적용했어요.');
+    const pack = PERFORMANCE_PACKS.find(item => item.id === id);
+    if (!pack) return { ok: false, msg: '팩을 찾을 수 없습니다.' };
+    const items = this.data.unlockedPerformancePacks;
+    const owned = items.includes(id);
+    // Leave the individual slots intact so removing the set is reversible.
+    return this.equipCosmetic(owned ? 0 : pack.priceGems, {
+      equippedPerformancePack: id, unlockedPerformancePacks: owned ? items : [...items, id],
+    }, '3D 팩을 장착했어요.');
+  }
+
   buyOrEquipBeamShape(id: BeamShapeId, priceGems: number): { ok: boolean; msg: string } {
     const items = this.data.unlockedBeamShapes;
     const owned = items.includes(id);
     return this.equipCosmetic(owned ? 0 : priceGems, {
+      equippedPerformancePack: null,
       equippedBeamShape: id, unlockedBeamShapes: owned ? items : [...items, id],
     }, owned ? '빛기둥 모양을 적용했습니다!' : '빛기둥 모양 구매 & 적용 완료!');
   }
@@ -357,6 +378,7 @@ export class OfflineStorage {
     const items = this.data.unlockedRailEqs;
     const owned = items.includes(id);
     return this.equipCosmetic(owned ? 0 : spec.priceGems, {
+      equippedPerformancePack: null,
       equippedRailEq: id, unlockedRailEqs: owned ? items : [...items, id],
     }, '레일 EQ를 장착했습니다.');
   }

@@ -11,6 +11,9 @@ Object.defineProperty(globalThis,'localStorage',{value:{
   setItem: (_, value) => { if (fault) throw new Error('quota'); saved = value; }
 }});
 const shop = new OfflineStorage();
+assert.equal(shop.buyOrEquipNoteSkin('crystal_glass',250).ok,false);
+assert.equal(shop.getSave().equippedNoteSkin,'classic_neon');
+assert.equal(shop.getSave().gems,600);
 const buy = (id, account = shop) => account.buyOrEquipHitEffect(id, HIT_EFFECT_CATALOG.find(e=>e.id===id).priceGems);
 assert.equal(buy('stellar_wings').ok, false, 'storage failure cannot complete an equip or purchase');
 assert.equal(shop.getSave().gems, before.gems);
@@ -61,3 +64,13 @@ for(const [key,item] of [['unlockedRailEqs','eq_pulse'],['unlockedHitEffects','s
   assert.equal(inventory[key].filter(v=>v===item).length,1);
 }
 console.log('League cosmetics restored once without charging gems');
+
+saved=JSON.stringify(before);
+const notes=new OfflineStorage();
+assert.equal(notes.buyOrEquipNoteSkin('star_jewel',1).ok,false);
+assert(notes.buyOrEquipNoteSkin('star_jewel',450).ok);
+assert(notes.buyOrEquipNoteSkin('classic_neon',0).ok);
+assert(notes.buyOrEquipNoteSkin('star_jewel',450).ok);
+assert.equal(notes.getSave().gems,150);
+assert.equal(new OfflineStorage().getSave().equippedNoteSkin,'star_jewel');
+console.log('Note skins use the catalog price and persist once, with no debit on a failed save.');

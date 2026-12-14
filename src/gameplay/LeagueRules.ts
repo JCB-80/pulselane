@@ -1,8 +1,14 @@
 /** The client previews these rules. Balances, counters, rank and calendar belong to the server. */
 export const BASE_COINS = [
-  50,60,70,80,90, 150,170,190,210,230,250, 400,460,520,580,640,700,
-  1000,1150,1300,1500, 2500,3000,3500, 5000,
+  20,30,40,50,60, 80,110,140,180,220,270, 330,400,480,570,670,780,
+  920,1080,1280,1540, 1900,2400,3100,4100,
 ] as const;
+// Only constrain deposits from the selected song. Never trim an existing balance.
+const STARTER_LIMITS = [60,120,200,300,400] as const;
+export const REVIVE_SPEND = [[30000,6],[10000,4],[1,2]] as const;
+export const DAILY_STARTER = [100,25,10] as const;
+export const DAILY_STANDARD = [100,50,25] as const;
+export const SKILL_RATES = [[98,100],[95,80],[90,50],[85,20]] as const;
 export const TIERS = ['브론즈','실버','골드','플래티넘','다이아몬드','마스터'] as const;
 const REQUIREMENTS = [[0,0,0],[6,1500,1350],[12,6000,5500],[18,20000,18500],
   [22,50000,47000],[25,100000,95000]] as const;
@@ -28,16 +34,58 @@ function base(stage: number) {
   if (!Number.isInteger(stage) || !BASE_COINS[stage-1]) throw new RangeError('Invalid stage');
   return BASE_COINS[stage-1];
 }
-export function reviveCost(stage: number, turn: number, method: Payment='coin'): number {
-  if (![1,2,3].includes(turn)) throw new RangeError('Invalid revive');
-  const amount = base(stage)*[60,100,150][turn-1];
-  return method==='vip' ? 0 : Math.ceil(amount/(method==='ad'?400:100));
+
+export function starterLimit(stage:number):number|null {
+  base(stage);
+  return STARTER_LIMITS[stage-1]??null;
 }
-export function reward(stage: number, turn: number, accuracy: Finish, featured: boolean): number {
-  if (!Number.isSafeInteger(turn) || turn<1) throw new RangeError('Invalid reward');
-  const daily = turn<=3 ? 2 : turn<=10 ? 1 : 0;
-  const bonus = accuracy==='ap' ? 15 : accuracy==='fc' ? 12 : 10;
-  return Math.floor(base(stage)*daily*bonus*(featured?3:2)/40);
+
+/** Gross score multipliers, combo and purchased items have no part in accuracy.
+ * Truncate at one decimal so 89.96% cannot round into the 90% payout. */
+export function accuracyPercent(perfect:number,great:number,good:number,judged:number) {
+  return Math.floor((1000*perfect+700*great+400*good)/Math.max(1,judged))/10;
+}
+export function skillRate(percent:number) {
+  if (!Number.isFinite(percent)||percent<0||percent>100) throw new RangeError('Invalid accuracy');
+  return SKILL_RATES.find(([minimum])=>percent>=minimum)?.[1]??0;
+}
+export function reviveDiscount(seasonKrw:number) {
+  if (!Number.isSafeInteger(seasonKrw)||seasonKrw<0) throw new RangeError('Invalid spend');
+  return REVIVE_SPEND.find(([threshold])=>seasonKrw>=threshold)?.[1]??0;
+}
+export function reviveCost(stage:number, turn:number, method:Payment='coin',discount:number=0):number {
+  if (![1,2,3].includes(turn)) throw new RangeError('Invalid revive');
+  if (discount!==0 && !REVIVE_SPEND.some(([,rate])=>rate===discount)) throw new RangeError('Invalid discount');
+  const full=Math.ceil(base(stage)*[70,110,160][turn-1]/100);
+  if(method==='vip')return 0;
+  if(method==='ad')return Math.ceil(full/4);
+  return full-Math.floor(full*discount/100);
+}
+export function dailyRate(stage:number,turn:number) {
+  if (!Number.isSafeInteger(turn)||turn<1)throw new RangeError('Invalid reward');
+  const rates=starterLimit(stage)==null?DAILY_STANDARD:DAILY_STARTER;
+  return rates[turn-1]??0;
+}
+
+/** Multiply first, then round down once. An eligible fraction earns one coin. */
+export function reward(stage:number,turn:number,finish:Finish,featured:boolean,percent=100):number {
+  const bonus=finish==='ap'?15:finish==='fc'?12:10;
+  const pick=featured&&turn===1?3:2;
+  const numerator=base(stage)*dailyRate(stage,turn)*skillRate(percent)*bonus*pick;
+  return numerator>0 ? Math.max(1,Math.floor(numerator/200000)) : 0;
+}
+export type PayoutReason='paid'|'revived'|'accuracy'|'daily'|'reserve';
+export interface Payout {earned:number;reason:PayoutReason}
+export function settleCoins(stage:number,turn:number,finish:Finish,featured:boolean,
+    percent:number,coins:number,revived:boolean):Payout {
+  if(!Number.isSafeInteger(coins)||coins<0)throw new RangeError('Invalid balance');
+  const gross=reward(stage,turn,finish,featured,percent);
+  if(revived)return {earned:0,reason:'revived'};
+  if(!dailyRate(stage,turn))return {earned:0,reason:'daily'};
+  if(!skillRate(percent))return {earned:0,reason:'accuracy'};
+  const cap=starterLimit(stage);
+  const room=cap==null?gross:Math.max(0,cap-coins);
+  return {earned:Math.min(room,gross),reason:room<gross?'reserve':'paid'};
 }
 export function tierFor(highest: number, coins: number, last: number) {
   for (let i=REQUIREMENTS.length-1;i>0;i--) {

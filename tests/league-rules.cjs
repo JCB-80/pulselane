@@ -1,15 +1,50 @@
 const assert = require('node:assert/strict');
-const {BASE_COINS, beatGuard, reward, reviveCost, tierFor, rankPlayers, dailyPicks, seasonAt} = require('../src/gameplay/LeagueRules.ts');
+const {BASE_COINS, beatGuard, reward, settleCoins, reviveCost, tierFor, rankPlayers, dailyPicks,
+  seasonAt, accuracyPercent, skillRate, reviveDiscount, starterLimit} = require('../src/gameplay/LeagueRules.ts');
 assert.equal(BASE_COINS.length,25);
-assert.deepEqual([1,6,12,18,22,25].map(s=>[1,2,3].map(r=>reviveCost(s,r))),
- [[30,50,75],[90,150,225],[240,400,600],[600,1000,1500],[1500,2500,3750],[3000,5000,7500]]);
-assert.equal(reviveCost(1,1,'ad'),8);
+assert.deepEqual([1,5,6,12,18,20,22,25].map(s=>[1,2,3].map(r=>reviveCost(s,r))),
+ [[14,22,32],[42,66,96],[56,88,128],[231,363,528],[644,1012,1472],[896,1408,2048],[1330,2090,3040],[2870,4510,6560]]);
+assert.equal(reviveCost(1,1,'ad'),4);
 assert.throws(()=>reviveCost(1,4));
 assert.throws(()=>reviveCost(26,1));
-assert.deepEqual([1,3,4,10,11].map(n=>reward(25,n,'clear',false)),[5000,5000,2500,2500,0]);
-assert.equal(reward(25,1,'ap',true),11250);
-assert.equal(reward(25,1,'fc',false),6000);
+assert.throws(()=>reward(1,0,'clear',false));
+assert.deepEqual([1,2,3,4,11].map(n=>reward(1,n,'clear',false)),[20,5,2,0,0]);
+assert.deepEqual([1,2,3,4,11].map(n=>reward(25,n,'clear',false)),[4100,2050,1025,0,0]);
+assert.equal(reward(25,1,'ap',true),9225);
+assert.equal(reward(25,1,'fc',false),4920);
+assert.equal(reward(25,2,'ap',true),3075,'daily pick cannot multiply a replay');
 assert.equal(reward(25,11,'ap',true),0);
+assert.deepEqual([0,84.9,85,89.9,90,94.9,95,97.9,98,100].map(skillRate),[0,0,20,20,50,50,80,80,100,100]);
+assert.equal(accuracyPercent(8,1,1,11),82.7);
+assert.deepEqual([0,1,9999,10000,29999,30000,999999].map(reviveDiscount),[0,2,2,4,4,6,6]);
+assert.deepEqual([1,2,3,4,5,6].map(starterLimit),[60,120,200,300,400,null]);
+for(let i=1;i<=25;i++){
+ const base=BASE_COINS[i-1];
+ if(i>1)assert(base>BASE_COINS[i-2]);
+ for(const turn of [1,2,3]) {
+   const full=reviveCost(i,turn);
+   for(const discount of [0,2,4,6]){
+     assert.equal(reviveCost(i,turn,'vip',discount),0);
+     assert.equal(reviveCost(i,turn,'ad',discount),Math.ceil(full/4));
+     assert.equal(reviveCost(i,turn,'coin',discount),full-Math.floor(full*discount/100));
+   }
+ }
+ assert.equal(settleCoins(i,1,'clear',true,100,0,true).earned,0);
+ assert.equal(settleCoins(i,1,'clear',true,84.9,0,false).earned,0);
+ assert.equal(settleCoins(i,1,'clear',false,90,0,false).earned,base/2);
+}
+assert.throws(()=>reviveCost(1,1,'coin',100));
+assert.equal(settleCoins(5,1,'ap',true,100,399,false).earned,1);
+assert.equal(settleCoins(5,1,'ap',true,100,100000,false).earned,0);
+assert.equal(settleCoins(6,1,'ap',true,100,100000,false).earned,180);
+let wallet=0;
+for(let day=0;day<28;day++){
+ for(let i=1;i<=5;i++)for(let n=1;n<=11;n++){
+   wallet+=settleCoins(i,n,'ap',n===1,100,wallet,false).earned;
+ }
+ assert(wallet<=400);
+}
+assert.equal(wallet,400,'even stacking daily bonuses never lets stages 1-5 fund Silver');
 assert.equal(tierFor(11,100000,0),1);
 assert.equal(tierFor(18,18500,3),3);
 assert.equal(tierFor(18,18499,3),2);

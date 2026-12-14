@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same three strokes as the MADHAND wordmark, inside the adaptive icon safe area. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="44" android:viewportHeight="44">
+    <group android:translateX="10" android:translateY="11">
+        <path android:fillColor="#70ECFF" android:pathData="M0,14h4l5,-12h4L6,20H0z" />
+        <path android:fillColor="#EBF8FF" android:pathData="M8,20l7,-18h4l-7,18z" />
+        <path android:fillColor="#FF5677" android:pathData="M14,20l5,-12h5l-5,12z" />
+    </group>
+</vector>

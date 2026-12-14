@@ -1,11 +1,15 @@
 import * as T from 'three';
 import type { SekaiRenderState } from './SekaiStageRenderer';
-import { beamTexture, bloomTexture, frameCamera } from './DeckView';
+import { beamTexture, bloomTexture, frameCamera, HOME } from './DeckView';
 import { STACK_DEPTH, StageWings } from './StageWings';
 import { GlassTrack } from './GlassTrack';
+import { PerformanceRig, type BeamFrame } from './PerformanceRig';
 import { NoteRack } from './NoteRack';
 import type { StageDecorId } from '../config/gameConfig';
-import { STRIKE_Y, type RailTimeline } from './StageRig';
+import { StellarWings } from './StellarWings';
+import { FrontRow } from './FrontRow';
+import { OrbFire } from './OrbFire';
+import { STRIKE_HALF_WIDTH, STRIKE_Y, type RailTimeline } from './StageRig';
 
 export class ConcertDeck {
   private readonly scene=new T.Scene();
@@ -15,8 +19,14 @@ export class ConcertDeck {
   private readonly bloom=bloomTexture();
   private readonly wings=new StageWings(this.scene,this.shaft,this.bloom);
   private readonly track=new GlassTrack(this.scene);
+  private rig3D?:PerformanceRig;
+  private readonly disc=new T.Group();
+  private readonly fire=new OrbFire();
+  private feathers?:StellarWings;
+  private crowd?:FrontRow;
   private readonly rack=new NoteRack(this.scene,this.bloom);
   private readonly back=new T.DirectionalLight(0xffc792,2.6);
+  private shaderFailure=false;
   private horizon=-1;
   private width=0;
   private height=0;
@@ -31,11 +41,19 @@ export class ConcertDeck {
   private constructor(canvas:HTMLCanvasElement,gl:WebGL2RenderingContext) {
     this.renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
     this.renderer.setClearColor(0,0);
+    // A device can offer WebGL2 and still reject a material at link time.
+    // Keep the normal Canvas fallback and never offer a broken premium preview.
+    this.renderer.debug.onShaderError=(ctx,program,vertex,fragment)=>{
+      this.shaderFailure=true;
+      console.error('Stage shader error',ctx.getProgramInfoLog(program),
+        ctx.getShaderInfoLog(vertex),ctx.getShaderInfoLog(fragment));
+    };
     this.scene.add(new T.HemisphereLight(0xd1e3ff,0x9380aa,1.36));
     const main=new T.DirectionalLight(0xfff1dd,2.18);
     main.position.set(4,6,5);
     this.back.position.set(-4,4,-3);
-    this.scene.add(main,this.back);
+    this.scene.add(main,this.back,this.disc);
+    this.disc.add(this.fire.root);
   }
 
   // Mirror only the wings of this frame. A low-resolution sample and a fade
@@ -72,10 +90,12 @@ export class ConcertDeck {
     }
   }
 
+  get available() { return !this.shaderFailure && !this.renderer.getContext().isContextLost(); }
+
   draw(ctx:CanvasRenderingContext2D,w:number,h:number,dpr:number,origin:number,
       backdrop:HTMLCanvasElement,st:SekaiRenderState,rig:RailTimeline,flash:number,lanes:readonly number[],
-      bands:Float32Array,set:StageDecorId|undefined,reduced:boolean):boolean {
-    if(this.renderer.getContext().isContextLost())return false;
+      bands:Float32Array,set:StageDecorId|undefined,reduced:boolean,show:BeamFrame,radius=w*.122):boolean {
+    if(!this.available)return false;
     if(this.width!==w || this.height!==h || this.horizon!==origin){
       this.width=w; this.height=h; this.horizon=origin;
       this.renderer.setPixelRatio(Math.min(1.5,Math.max(1,dpr)));
@@ -89,10 +109,45 @@ export class ConcertDeck {
     const decor=st.equippedDecors;
     this.wings.update(st.beat,st.spectrum??bands,flash,warm,red,decor.includes('woofer_speaker'),
         decor.includes('laser_grid'),decor.includes('club_spotlights'),reduced);
-    this.track.update(backdrop,set??(red?'eclipse':'sunset'),this.camera,origin/h,rig,bands,
-      st.railEq??'eq_neon',st.beat,lanes,reduced,st.feverActive);
+    const heights=this.track.update(backdrop,set??(red?'eclipse':'sunset'),this.camera,origin/h,rig,bands,
+      st.railEq??'eq_neon',st.beat,lanes,reduced,st.feverActive,!!st.performancePack);
+    if(st.performancePack) {
+      this.rig3D??=new PerformanceRig(this.scene,this.track.map,this.bloom);
+      this.rig3D.update(st.performancePack,st.beat,heights,rig.launch,st.heldLanes,show,this.camera.position.y,reduced);
+    } else if(this.rig3D) this.rig3D.root.visible=false;
+    // The optical horizon is tangent to the bottom of the disc. Project
+    // the two actual image measurements into the same space as the deck.
+    this.disc.visible=!st.isLobby && st.notes.length>0;
+    if(this.disc.visible) {
+      const depth=13, unit=depth*radius/(w*STRIKE_HALF_WIDTH/1.5*HOME);
+      this.disc.position.set(0,this.camera.position.y+unit,-depth);
+      this.disc.scale.setScalar(unit);
+      const low=st.spectrum??bands;
+      const bass=.72*low[0]+.28*low[1];
+      const strength=Math.max(flash,show.energy(0),show.energy(1),show.energy(2));
+      const level=show.tier/5;
+      this.fire.update(st.beat,st.songTimeSec,bass,level,strength,reduced,st.songProgress??0,w*.5/radius);
+      if(st.hitEffect==='stellar_wings'){
+        if(!this.feathers){
+          this.feathers=new StellarWings(this.track.map);
+          this.disc.add(this.feathers.root);
+        }
+        this.feathers.root.visible=true;
+        const span=Math.min(2.63,w*.456/radius-1);
+        this.feathers.update(st.beat,level,strength,span,st.performancePack==='polar_crown',reduced);
+      }else if(this.feathers)this.feathers.root.visible=false;
+    }
+    if(decor.includes('crowd_glowsticks') && !st.isLobby){
+      if(!this.crowd){
+        this.crowd=new FrontRow();
+        this.scene.add(this.crowd.root);
+      }
+      this.crowd.root.visible=true;
+      this.crowd.update(w,h,origin,this.camera.position.y,st.beat,(st.spectrum??bands)[0],reduced);
+    }else if(this.crowd)this.crowd.root.visible=false;
     this.rack.update(st,rig,lanes,reduced);
     this.renderer.render(this.scene,this.camera);
+    if(this.shaderFailure)return false;
     if(decor.includes('woofer_speaker'))this.ground(ctx,w,h,origin);
     ctx.drawImage(this.renderer.domElement,0,0,w,h);
     return true;

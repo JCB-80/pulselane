@@ -1,6 +1,7 @@
 import { TouringStack } from './TouringStack';
+import { PerformancePreview, type PackPreview } from './PerformancePreview';
 import { ConcertDeck } from './ConcertDeck';
-import { stageDecorFor, type RailEqId } from '../config/gameConfig';
+import { stageDecorFor, type PerformancePackId, type RailEqId } from '../config/gameConfig';
 import { steadyGrid, type BeatGrid } from '../gameplay/SekaiChart';
 import { drawRailEq, drawEqImpact, projectRail, RailTimeline, RELEASE_DEPTH } from './StageRig';
 import { BeamShow, drawPillar, drawSideLights } from './LightPillars';
@@ -16,7 +17,7 @@ interface HitBurst {
   maxLife: number;
   isCritical: boolean;
   isFlick: boolean;
-  scoreText: string;
+  points: number;
 }
 
 interface SparkParticle {
@@ -31,12 +32,14 @@ interface SparkParticle {
 
 export interface SekaiRenderState {
   songTimeSec: number;
+  songProgress?: number;
   beat: number;
   musicLevel: number;
   grid?: BeatGrid;
   bpm?: number;
   spectrum?: Float32Array;
   railEq?: RailEqId;
+  performancePack?: PerformancePackId | null;
   playbackRate: number;
   notes: readonly SekaiNote[];
   heldLanes: readonly [boolean, boolean, boolean];
@@ -73,6 +76,13 @@ export class SekaiStageRenderer {
   private readonly sparks: SparkParticle[] = [];
   private readonly speakers = new TouringStack();
   private readonly deck = ConcertDeck.open();
+  private preview?: PerformancePreview;
+  readonly previewPerformance: PackPreview = (canvas, id, track, combo) => {
+    if (!this.deck?.available) return false;
+    this.preview ??= new PerformancePreview(this.deck);
+    this.preview.select(canvas,id,track,combo);
+    return true;
+  };
   private readonly laneFlash = [0, 0, 0];
   private beatPulse = 0;
   private meter = 0;
@@ -92,8 +102,12 @@ export class SekaiStageRenderer {
   private readonly beamShow = new BeamShow();
   private readonly celebration = new StageCelebration();
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    const c = canvas.getContext('2d', { alpha: false, desynchronized: true });
+  private readonly canvas:HTMLCanvasElement;
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas=canvas;
+    // Present the complete stage with its HUD. An independent front buffer
+    // can be absent when the browser composites a WebGL-backed canvas.
+    const c = canvas.getContext('2d', { alpha: false });
     if (!c) throw new Error('2D Canvas not supported');
     this.ctx = c;
     this.resize();
@@ -157,6 +171,12 @@ export class SekaiStageRenderer {
     this.celebration.hit(grade, scoreDelta);
     this.laneFlash[lane] = success ? (grade === 'PERFECT' ? 1 : .64) : 0;
     if (success) this.beatPulse = Math.min(1, this.beatPulse + (grade === 'PERFECT' ? .94 : .48));
+    // Audio can advance several notes between frames. Coalesce their
+    // visual feedback only; the judged events and score remain untouched.
+    const prev=this.bursts.findIndex(b=>b.lane===lane);
+    const last=prev<0?undefined:this.bursts[prev];
+    const points=scoreDelta>0?scoreDelta+(last && last.life===last.maxLife ? last.points : 0):0;
+    if(prev>=0)this.bursts.splice(prev,1);
     this.bursts.push({
       lane,
       color,
@@ -164,7 +184,7 @@ export class SekaiStageRenderer {
       maxLife: 0.34,
       isCritical,
       isFlick,
-      scoreText: scoreDelta > 0 ? `+${scoreDelta}` : '',
+      points,
     });
 
     // Spawn side pyro sparks (only rendered if spark_fountains decor is equipped)
@@ -215,6 +235,7 @@ export class SekaiStageRenderer {
       this.laneFlash.fill(0);
       this.meter = this.beatPulse = this.stageFlash = this.lastComboMilestone = 0;
       this.prevFeverActive = false;
+      this.preview?.paint(st,this.reduced.matches);
       ctx.fillStyle = this.cachedBgNormal || '#040814';
       ctx.fillRect(0, 0, w, h);
       return;
@@ -458,7 +479,7 @@ export class SekaiStageRenderer {
     }
 
     // [Decor 8] 👥 Realistic Concert Crowd Silhouettes + Glowing Penlight Wave (실제 콘서트 관중 + 응원봉!)
-    if (hasDecor('crowd_glowsticks')) {
+    if (!this.deck?.available && hasDecor('crowd_glowsticks')) {
       ctx.save();
       const stickCols = ['#22d3ee', '#f472b6', '#fde047', '#34d399', '#a855f7'];
       for (let side = 0; side < 2; side++) {
@@ -575,7 +596,9 @@ export class SekaiStageRenderer {
       drawSideLights(ctx, w, h, this.beamShow.tier, this.beamShow.rig, hexToCss(st.accentHex), st.beat);
     }
     const drawn3D=this.deck?.draw(ctx,w,h,this.dpr,this.stage.discCenter+this.stage.discRadius,
-      this.stage.backdrop,st,timeline,this.beatPulse,this.laneFlash,this.spectrum,set,this.reduced.matches);
+      this.stage.backdrop,st,timeline,this.beatPulse,this.laneFlash,this.spectrum,set,this.reduced.matches,this.beamShow,this.stage.discRadius);
+    const activePack=drawn3D && st.performancePack || '';
+    if(this.canvas.dataset.performancePack!==activePack)this.canvas.dataset.performancePack=activePack;
     const backend=drawn3D?'webgl2':'canvas2d';
     if(this.canvas.dataset.stageRenderer!==backend)this.canvas.dataset.stageRenderer=backend;
     if(!drawn3D && hasDecor('woofer_speaker')) {
@@ -584,7 +607,7 @@ export class SekaiStageRenderer {
     }
     // Confine celebrations to the stage above the highway, behind the count and the grade.
     const show = this.celebration.step(st.combo, dtSec);
-    if (show) {
+    if (show && !(drawn3D && st.hitEffect === 'stellar_wings')) {
       ctx.save();
       ctx.translate(w / 2, this.stage.discCenter-this.stage.discRadius*.29);
       ctx.scale(w / 360, Math.min(w / 325, h / 735));
@@ -639,7 +662,7 @@ export class SekaiStageRenderer {
       const flash = this.laneFlash[lane];
       const energy = this.beamShow.energy(lane);
       const strength = Math.max(held ? .34 : 0, flash * .55, energy * .58);
-      if (strength > 0.01) {
+      if (!activePack && strength > 0.01) {
         const rgb = laneRgba[lane];
         if (!drawn3D) {
           const pressGrad = ctx.createLinearGradient(0, pTop.y, 0, pBot.y);
@@ -756,7 +779,7 @@ export class SekaiStageRenderer {
       const arrival = cue ? 1 - Math.max(0, timeline.depth(nextTime)) : 0;
       if(!drawn3D)this.stage.drawPad(ctx, sp.cx, sp.y, sp.x1 - sp.x0, laneRgba[lane], arrival,
         this.laneFlash[lane], st.heldLanes[lane]);
-      if (!this.reduced.matches) {
+      if (!activePack && !this.reduced.matches) {
         drawEqImpact(ctx,railEq,sp.cx,sp.y,sp.x1-sp.x0,this.beamShow.energy(lane),lane);
       }
       if(drawn3D)continue;
@@ -830,7 +853,7 @@ export class SekaiStageRenderer {
 
         // Draw Hold end cap
         if (dEnd <= 1.0 && dEnd >= -0.06) {
-          this.drawNoteBar(ctx, sB.x0, sB.x1, sB.y, sB.scale, '#34d399', '#d1fae5', false, st.noteSkin, nowSec);
+          SekaiStageRenderer.drawNoteBar(ctx, sB.x0, sB.x1, sB.y, sB.scale, '#34d399', '#d1fae5', false, st.noteSkin, nowSec);
         }
       }
 
@@ -882,14 +905,14 @@ export class SekaiStageRenderer {
         const sp = this.laneSpanAt(d, n.lane);
         const isNext = Math.abs(n.timeSec - nextTime) < 0.002;
         if (n.kind === 'CRITICAL') {
-          this.drawNoteBar(ctx, sp.x0, sp.x1, sp.y, sp.scale, '#fde047', '#ffffff', false, st.noteSkin, nowSec, isNext);
+          SekaiStageRenderer.drawNoteBar(ctx, sp.x0, sp.x1, sp.y, sp.scale, '#fde047', '#ffffff', false, st.noteSkin, nowSec, isNext);
         } else if (n.kind === 'FLICK') {
-          this.drawNoteBar(ctx, sp.x0, sp.x1, sp.y, sp.scale, '#fb7185', '#ffe4e6', true, st.noteSkin, nowSec, isNext);
+          SekaiStageRenderer.drawNoteBar(ctx, sp.x0, sp.x1, sp.y, sp.scale, '#fb7185', '#ffe4e6', true, st.noteSkin, nowSec, isNext);
         } else if (n.kind === 'HOLD') {
-          this.drawNoteBar(ctx, sp.x0, sp.x1, sp.y, sp.scale, '#10b981', '#d1fae5', false, st.noteSkin, nowSec, isNext);
+          SekaiStageRenderer.drawNoteBar(ctx, sp.x0, sp.x1, sp.y, sp.scale, '#10b981', '#d1fae5', false, st.noteSkin, nowSec, isNext);
         } else {
           const [mCol, cCol] = laneNoteColors[n.lane];
-          this.drawNoteBar(ctx, sp.x0, sp.x1, sp.y, sp.scale, mCol, cCol, false, st.noteSkin, nowSec, isNext);
+          SekaiStageRenderer.drawNoteBar(ctx, sp.x0, sp.x1, sp.y, sp.scale, mCol, cCol, false, st.noteSkin, nowSec, isNext);
         }
       }
     }
@@ -910,7 +933,7 @@ export class SekaiStageRenderer {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = alpha * 0.92;
 
-      const effect = b.scoreText && !this.reduced.matches ? st.hitEffect : 'neon_ring';
+      const effect = b.points && !this.reduced.matches ? st.hitEffect : 'neon_ring';
       if (effect === 'stellar_wings') {
         drawWingHit(ctx, sp.cx, sp.y, sp.x1 - sp.x0, p);
       } else if (effect === 'diamond_shard') {
@@ -999,16 +1022,18 @@ export class SekaiStageRenderer {
         ctx.stroke();
       }
 
-      if (b.scoreText) {
+      if (b.points) {
         this.stage.drawImpact(ctx, sp.cx, sp.y, (sp.x1 - sp.x0) * .48, p, b.color, b.isCritical);
       }
-      // Floating crisp +SCORE popup rising cleanly from the struck lane!
+      // Keep the score on the key, outside the path of incoming notes.
       ctx.globalCompositeOperation = 'source-over';
-      if (b.scoreText) {
+      if (b.points) {
         ctx.textAlign = 'center';
         ctx.font = `900 ${b.isCritical ? 15 : 13}px -apple-system, BlinkMacSystemFont, sans-serif`;
-        ctx.fillStyle = b.color;
-        ctx.fillText(b.scoreText, sp.cx, sp.y - 18 - p * 36);
+        const text='+'+b.points;
+        const y=sp.y+Math.min(h*.037,w*.076)-p*5;
+        ctx.fillStyle = b.isCritical ? '#fff2b3' : '#eaffff';
+        ctx.fillText(text,sp.cx,y);
       }
       ctx.restore();
     }
@@ -1028,7 +1053,7 @@ export class SekaiStageRenderer {
     }
   }
 
-  private drawNoteBar(
+  static drawNoteBar(
     ctx: CanvasRenderingContext2D,
     x0: number,
     x1: number,
@@ -1054,16 +1079,6 @@ export class SekaiStageRenderer {
       const hue = Math.round((nowSec * 140 + y * 0.4) % 360);
       fillCol = `hsl(${hue}, 92%, 64%)`;
     }
-
-    // 1. Glossy wet-floor color reflection pool directly beneath the 3D acrylic note
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.34 * scale + (isNext ? 0.14 : 0);
-    ctx.fillStyle = fillCol;
-    ctx.beginPath();
-    ctx.ellipse(nx + nw * 0.5, ny + nh + slabDepth * 0.9, nw * 0.58, Math.max(4, nh * 0.62), 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
 
     const cxNote = nx + nw * 0.5;
     if (noteSkin === 'cyber_blade') {

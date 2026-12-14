@@ -30,3 +30,24 @@
 - server\league.mjs, score-check.mjs, preview.mjs, pulselane-rank-server.mjs와 src\gameplay\LeagueRules.ts에서 서버 코인, 순위, 부활, 우편, 28일 시즌, 검증된 과금 권한 처리. 시즌 시작은 2026-12-14 KST. 98초 고정값 대신 곡별 재생 시간과 단계 보상 기준을 쓴다. 코인 판매·강등 방어권 제외.
 - FIFO check-final.ps1 종료 코드 0. 웹 빌드, 화면 18조건, 1단계 합성 터치 129개와 112코인 정산, 25단계 자동 연주 627콤보, 실패 후 재도전, 서버 캘린더·차감 중복 방지 통과. 신규 게스트 랭킹 제외 회귀 통과. 24곡 도착 8271/8326, 출발 8217/8326이 각 ±53ms 이내. final\beat-review.csv에서 20단계부터 재청취 가능.
 - 미완료 영역은 신규 상품 등록·실결제와 광고 증명, 운영 계정·기기 검증, 배포와 실기기 지연, 3D 캐릭터·모션이다. 시험 권한을 실제 구매로 간주하지 않는다. 실기기 설치 전 공통 FIFO와 사전검사 지침을 유지한다.
+
+## 2026-12-14 PulseLane 3D 공연 팩 및 메뉴·경제
+
+- 소스 위치는 I:\neon-bounce-overdrive, main의 c22fca9 뒤 로컬 변경이다. 현재 작업은 GPT가 수행했고 이후 변경은 원격에 올리지 않았다. 실결제·기기 설치·배포는 진행하지 않았다.
+- src/render/PerformanceRig.ts, PerformanceMaterials.ts, PerformancePreview.ts와 ConcertDeck, GlassTrack, NoteRack, SekaiStageRenderer에 실시간 3D 조명을 적용했다. 레일 3개에 막대 하나씩 유지한다. src/config/gameConfig.ts, src/services/OfflineStorage.ts, src/main.ts, src/ui/EffectStudio.ts 및 MobileHudOverlay에 솔라 오빗 780젬과 폴라 크라운 880젬을 연결했다. 금액은 조정 가능한 초기값이다. 기존 개별 장비와 점수·판정은 유지한다.
+- src/ui 메뉴·버튼과 랭킹, 연습, 부활 선택을 정리했다. server/league.mjs, server/score-check.mjs, src/gameplay/LeagueRules.ts 등에 정확도와 반복 보상 제한, 부활 비용 및 결제 검증 후 수수료 할인을 적용했다. 기존 계정 잔액은 강제로 줄이지 않는다.
+- 증거 폴더 F:\ChatGPT_Work\2026-10-28\pulselane-20261213\3d-final 의 check.ps1은 공통 빌드 대기열에서 종료 코드 0. 웹 빌드와 tests/performance-ui.cjs, league-ui.cjs 통과. WebGL 2로 양쪽 팩의 25단계 자동 연주 일부, 320·390 화면, 구매 취소·재장착·재시작 및 지원하지 않는 기기 구매 차단을 확인했다. 펄스레인-3D-팩.html은 오프라인 무음 시연이다. tests/performance-packs.cjs에서 25곡 출발 좌표, 세 화면, 400회 동시 타격, 저장 실패, 텍스처 크기 변경과 점수 표시 합산을 검증했다. 서버 규칙·밸런스·서버 통합 테스트도 통과했다.
+- 초기 빌드에서 미리보기와 게임 사이 WebGL 텍스처 크기 오류, 소프트웨어 렌더링 중 화면 합성 누락과 점수 겹침이 있었다. 수정 후 두 팩의 실제 전체 화면 캡처를 확인했다. Vite 단일 JS 번들 크기 경고가 남아 있다. PC 소프트웨어 WebGL 결과로 휴대폰 FPS나 터치 지연을 판단하지 않는다. 팩 소유권은 기존 로컬 젬 저장 방식이다. 운영 결제 검증, 복원 및 실기기 측정은 별개다.
+
+## 2026-12-14 중앙 구체와 프리즘 피날레
+
+- GPT-PulseLane, I:\neon-bounce-overdrive, main c22fca9 이후 로컬 변경. 구체에 부착한 별빛 날개는 src/render/StellarWings.ts의 42개 입체 깃털로 표시한다. OrbFire.ts는 음원 그리드 16·32·64박에서 단계적으로 불꽃을 키우며 콤보와 저음에 반응한다. FrontRow.ts의 응원봉 관객 16명은 기존 관객 장식에 연결했다. ConcertDeck, PerformancePreview, SekaiStageRenderer, NoteRack, StageCelebration, EffectStudio를 함께 변경했다. 박스 하단 중복 반사와 타격 점수의 검은 외곽선을 제거했다.
+- src/render/PerformanceMaterials.ts, PerformanceRig.ts의 두 번째 공연 팩은 880젬 프리즘 피날레로 표시한다. 기존 보유·장착 정보를 보존하기 위해 내부 저장 ID polar_crown을 그대로 쓴다. 중앙 얼음 기둥을 없애고 타격 시 빛기둥과 부채꼴 조명을 연출한다. 노트의 생성 및 판정 좌표, 경제와 결제는 바꾸지 않았다.
+- F:\ChatGPT_Work\2026-10-28\pulselane-20261213\wings-final\check.ps1 공통 대기열 종료 코드 0. 웹 빌드와 tests/performance-ui.cjs, league-ui.cjs 통과. 테스트 계정에서 두 팩의 25단계 구간 자동 연주, 320·390 화면, 재장착, 웹GL 미지원 구매 차단과 부활·연습 회귀를 확인했다. packs 폴더의 solar_orbit-combo.png, polar_crown-combo.png는 실제 웹 연주 183콤보 화면이다. tests/performance-packs.cjs에서 깃털·관객 궤적과 동작 줄이기, 발화 시점, 음원 25곡의 이퀄라이저·노트 출발 좌표를 검증했다. TypeScript 진단 0건. 번들 크기 경고가 남았다. 앱 설치, 휴대폰 실측, 배포와 푸시는 하지 않았다.
+- 같은 증거 폴더의 상위 경로에 있는 stage25-duo\wings.cjs는 검증한 빌드만 127.0.0.1에서 제공한다. 시연용 인벤토리는 메모리 전용이고 순위에 반영되지 않는다. 이 스크립트의 라이브 연주에는 음악이 포함되고 wings-final\펄스레인-3D-팩.html은 무음 비교용이다.
+
+## 2026-12-14 MADHAND · 미친손
+
+- 앱 이름과 웹 제목은 한국어 미친손, 그 외 MADHAND다. 게임 내 로그인과 로비에는 모든 언어에서 MADHAND 로고를 사용한다. I:\neon-bounce-overdrive 의 src/i18n/i18n.ts와 src/ui/ConsoleControls.ts, src/main.ts, index.html 및 Android 앱 이름 리소스에 반영했다. 기존 설치·보유 기록 호환을 위해 Android applicationId, API 경로, 저장 키, 서명 정보는 그대로 유지한다. GitHub 원격은 JCB-80/pulselane이다.
+- 루미나 베일 980젬을 추가해 유료 빛기둥 단품 4종과 3D 팩 3종을 제공한다. 구체 불길은 16박 이후 곡 진행률에 따라 양쪽으로 퍼진다. 초기 확장판의 정점 셰이더 닫는 괄호 오류를 고치고 회귀 검사를 추가했다.
+- node tests/game-name.cjs에서 한국어·영어·일본어 앱 제목, Android 리소스 및 공통 MADHAND 로고 확인. TypeScript 진단 0건. F:\ChatGPT_Work\2026-10-28\pulselane-20261213\crescendo-verified의 빌드 시작은 이름 변경 전이다. 단말 설치나 스토어 배포는 하지 않았다.
