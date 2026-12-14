@@ -59,7 +59,30 @@ type RailNote = Pick<SekaiNote,'lane'|'timeSec'|'endTimeSec'|'hit'|'missed'>;
 
 /** Bind each head to exactly one of three generators. Spawn time and note depth
  * come from this one schedule. No cosmetic can change either end of the flight. */
-export const RELEASE_DEPTH = .71;
+export const RELEASE_DEPTH = .59;
+export const STRIKE_Y = .805;
+export const STRIKE_HALF_WIDTH = .465;
+
+export function railScale(depth:number) {
+  const z=Math.min(1,Math.max(0,depth));
+  return (1-z)/(1+.95*z);
+}
+
+/** A single pinhole projection for the disc, three pistons, notes and keys. */
+export function projectRail(w:number,h:number,discY:number,radius:number,depth:number) {
+  if (depth<=0) return { y:STRIKE_Y*h,halfW:STRIKE_HALF_WIDTH*w,scale:1 };
+  const u=railScale(depth);
+  const y0=discY+radius;
+  return {y:y0+(STRIKE_Y*h-y0)*u,halfW:STRIKE_HALF_WIDTH*w*u,scale:u};
+}
+
+/** Keep the launch cue in reduced motion mode. Only the travel and bloom are reduced. */
+export function railReach(stroke:number,energy:number,reduced:boolean):number {
+  if (stroke>=1) return 1;
+  const attack=Math.min(1,Math.max(0,(stroke-.32)/.68));
+  const rest=reduced ? .69 : .26+Math.min(1,Math.max(0,energy))*.195;
+  return rest+(1-rest)*attack;
+}
 export class RailTimeline {
   private readonly positions = new Map<number, number>();
   private readonly shots: {at:number; note:RailNote}[] = [];
@@ -76,8 +99,8 @@ export class RailTimeline {
   constructor(grid: BeatGrid, notes: readonly RailNote[], stage: number, speed: number, rate: number, bpm: number) {
     this.grid = grid;
     this.rate = rate;
-    this.attack = Math.min(.17, 15/bpm)*rate;
-    this.decay = Math.min(.122, 12/bpm)*rate;
+    this.attack = Math.min(.17, 16/bpm)*rate;
+    this.decay = Math.min(.122, 14/bpm)*rate;
     const stepCount = noteFlight(stage,speed,rate)*bpm/(30*rate);
     // The introductory track always gives a whole-beat lead at any scroll speed.
     const requested = stage===1 ? Math.round(stepCount/2)*2 : Math.round(stepCount);
@@ -103,7 +126,7 @@ export class RailTimeline {
       const lane=shot.note.lane;
       const t = Math.min(1,Math.abs(age)/(age<0 ? this.attack : this.decay));
       // Stroke is driven by the music's scored beat. Only its own tip releases a head.
-      const ease = age<0 ? 1-t*t*(3-2*t) : (1-t)**2;
+      const ease = age<0 ? 1-t*t*(3-2*t) : (1-t)**1.35;
       this.stroke[lane]=Math.max(this.stroke[lane],.32+.68*ease);
       if(age>=-1e-9)this.launch[lane]=Math.min(1,1-age/this.decay);
     }
@@ -126,7 +149,7 @@ export function drawRailEq(c:Pen, style:RailEqId, cx:number, y:number, span:numb
   c.translate(cx,y);
   for(let lane=0;lane<3;lane++){
     const amp = Math.min(1,(bands[lane*3]+bands[lane*3+1])*.5);
-    const press = reduced ? 1 : stroke[lane];
+    const press = railReach(stroke[lane],amp,reduced);
     const edge = reduced ? 0 : release[lane];
     const length = travel*press;
     const laneWidth=span/3;
@@ -147,13 +170,17 @@ export function drawRailEq(c:Pen, style:RailEqId, cx:number, y:number, span:numb
     c.lineTo(x1-b+radius,length);
     c.quadraticCurveTo(x1-b,length,x1-b,length-radius);
     c.closePath();
+    // Tinted backing keeps each moving edge distinct against a sunlit or dark disc.
+    c.fillStyle='#071329';
+    c.fill();
+    c.strokeStyle='#080d21d9';c.lineWidth=2.4;c.stroke();
     const body=c.createLinearGradient(0,0,0,length);
-    body.addColorStop(0,'#0b1425');
-    body.addColorStop(.1,color+'42');
-    body.addColorStop(.62,color+'91');
+    body.addColorStop(0,color+'45');
+    body.addColorStop(.28,color+'71');
+    body.addColorStop(.84,color+'dc');
     body.addColorStop(1,color);
     c.fillStyle=body;
-    c.globalAlpha=Math.min(1,.67+amp*.18+press*.13);
+    c.globalAlpha=Math.min(1,.82+amp*.10+press*.08);
     c.fill();
     c.strokeStyle=color;
     c.globalAlpha=.5+.32*press;c.lineWidth=1.05;c.stroke();

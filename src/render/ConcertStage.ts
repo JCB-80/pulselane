@@ -13,6 +13,12 @@ export class ConcertStage {
   private height = 0;
   private dpr = 1;
   private sunY = 0;
+  get backdrop() {return this.plate;}
+  get discCenter():number {return this.sunY || this.height*.264;}
+  get discRadius():number {
+    return this.activeSet ? Math.max(this.width,this.height*.52)*(this.activeSet==='eclipse_corona' ? .114 : .10)
+      : Math.max(this.width,this.height*.485)*.122;
+  }
   private ready = false;
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -79,7 +85,7 @@ export class ConcertStage {
     if (this.activeSet) {
       // Bloom only where the visible architecture already emits light.
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = energy * .19;
+      ctx.globalAlpha = energy * .125;
       ctx.drawImage(this.plate,0,0,w,h);
       ctx.globalCompositeOperation = 'lighter';
     }
@@ -95,8 +101,10 @@ export class ConcertStage {
       for (let i = 0; i < 11; i++) {
         const d = i / 10;
         const depth = (1 - d) / (1 + d * 1.6);
-        const x = w * (.5 + side * (.171 + .314 * depth));
-        const y = h * (.375 + .287 * depth);
+        const start=this.discCenter+this.discRadius;
+        const u=.083+.886*depth;
+        const x = w * (.5 + side * (.013 + .493*u));
+        const y = start+(.805*h-start)*u;
         const width = w * (.019 + .056 * depth);
         const height = width * .28;
         const wave = this.reduced.matches ? 0 : Math.max(0, 1 - Math.abs(d - (1 - impact)) * 4) * impact;

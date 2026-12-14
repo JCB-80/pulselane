@@ -214,7 +214,7 @@ export class MobileHudOverlay {
         to { transform: scale(1); }
       }
       .nb-judge {
-        position: absolute; top: 29.3%; left: 0; right: 0; margin-inline: auto;
+        position: absolute; top: 86%; left: 0; right: 0; margin-inline: auto;
         width: max-content; max-width: 96%; padding: 2px 10px; text-align: center;
         white-space: nowrap; word-break: keep-all; font-size: clamp(15px, min(5.2vw, 2.9dvh), 27px);
         line-height: 1.12; font-weight: 900; font-style: italic; letter-spacing: .55px; opacity: 0;
