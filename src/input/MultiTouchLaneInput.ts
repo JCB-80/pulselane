@@ -1,7 +1,7 @@
 export interface LaneInputCallbacks {
-  onLanePress: (lane: 0 | 1 | 2) => void;
-  onLaneFlick: (lane: 0 | 1 | 2) => void;
-  onLaneRelease: (lane: 0 | 1 | 2) => void;
+  onLanePress: (lane: 0 | 1 | 2, eventMs: number) => void;
+  onLaneFlick: (lane: 0 | 1 | 2, eventMs: number) => void;
+  onLaneRelease: (lane: 0 | 1 | 2, eventMs: number) => void;
 }
 
 interface ActiveTouch {
@@ -13,17 +13,19 @@ interface ActiveTouch {
 
 /**
  * True 3-Finger Simultaneous Multi-Touch Lane Controller for Portrait Phones (9:16)
- * + PC Keyboard support: D / Space(or F) / K  or  ArrowLeft / ArrowDown / ArrowRight  or  1 / 2 / 3
+ * + Keyboard: A/S/D, J/K/L, left/down/right or 1/2/3. Flick with W or ArrowUp.
  */
 export class MultiTouchLaneInput {
   private enabled = false;
   private readonly touches = new Map<number, ActiveTouch>();
   private readonly heldKeys = new Set<0 | 1 | 2>();
 
-  constructor(
-    private readonly stageEl: HTMLElement,
-    private readonly cb: LaneInputCallbacks
-  ) {
+  private readonly stageEl: HTMLElement;
+  private readonly cb: LaneInputCallbacks;
+
+  constructor(stageEl: HTMLElement, cb: LaneInputCallbacks) {
+    this.stageEl = stageEl;
+    this.cb = cb;
     this.bind();
   }
 
@@ -78,7 +80,7 @@ export class MultiTouchLaneInput {
       } catch {
         // ignore
       }
-      this.cb.onLanePress(lane);
+      this.cb.onLanePress(lane, e.timeStamp);
     });
 
     this.stageEl.addEventListener('pointermove', (e) => {
@@ -90,7 +92,7 @@ export class MultiTouchLaneInput {
       const dist = Math.hypot(dx, dy);
       if (!t.flicked && dist >= 22) {
         t.flicked = true;
-        this.cb.onLaneFlick(t.lane);
+        this.cb.onLaneFlick(t.lane, e.timeStamp);
       }
     });
 
@@ -99,23 +101,23 @@ export class MultiTouchLaneInput {
       if (!t) return;
       this.touches.delete(e.pointerId);
       if (!this.isLaneHeld(t.lane)) {
-        this.cb.onLaneRelease(t.lane);
+        this.cb.onLaneRelease(t.lane, e.timeStamp);
       }
     };
     this.stageEl.addEventListener('pointerup', endPointer);
     this.stageEl.addEventListener('pointercancel', endPointer);
 
     window.addEventListener('keydown', (e) => {
-      if (!this.enabled) return;
+      if (!this.enabled || e.repeat) return;
       if (e.code === 'ArrowUp' || e.code === 'KeyW') {
         // Global flick assist on PC keyboard
-        for (const l of [0, 1, 2] as const) this.cb.onLaneFlick(l);
+        for (const l of [0, 1, 2] as const) this.cb.onLaneFlick(l, e.timeStamp);
         return;
       }
       const lane = this.mapKeyToLane(e.code);
       if (lane === -1 || this.heldKeys.has(lane)) return;
       this.heldKeys.add(lane);
-      this.cb.onLanePress(lane);
+      this.cb.onLanePress(lane, e.timeStamp);
     });
 
     window.addEventListener('keyup', (e) => {
@@ -123,7 +125,7 @@ export class MultiTouchLaneInput {
       if (lane === -1 || !this.heldKeys.has(lane)) return;
       this.heldKeys.delete(lane);
       if (!this.isLaneHeld(lane)) {
-        this.cb.onLaneRelease(lane);
+        this.cb.onLaneRelease(lane, e.timeStamp);
       }
     });
   }

@@ -127,7 +127,7 @@ export class FftBeatGenerator {
     let railCountdown = 0;
     let springCooldown = 0;
     const glitchEvery =
-      difficulty === 'INSANE' ? 5 : difficulty === 'HARD' ? 6 : difficulty === 'NORMAL' ? 8 : 10;
+      difficulty === 'HARDCORE' ? 4 : difficulty === 'INSANE' ? 5 : difficulty === 'HARD' ? 6 : difficulty === 'NORMAL' ? 8 : 10;
 
     let tCursor = bestPhase < 0.25 ? bestPhase + detectedBeatSec : bestPhase;
     while (tCursor < buffer.duration - 0.9) {
@@ -190,7 +190,7 @@ export class FftBeatGenerator {
       const stepBeats =
         type === 'BOOST_SPRING'
           ? 2.0
-          : (difficulty === 'INSANE' || difficulty === 'HARD') && isDrop && idx % 4 === 2 && type === 'BEAT_PAD'
+          : (difficulty === 'HARDCORE' || difficulty === 'INSANE' || difficulty === 'HARD') && isDrop && idx % 4 === 2 && type === 'BEAT_PAD'
             ? 0.5
             : 1.0;
       tCursor += detectedBeatSec * stepBeats;
@@ -207,7 +207,7 @@ export class FftBeatGenerator {
   ): BeatNode[] {
     const beatDur = 60 / bpm;
     const stepDur =
-      difficulty === 'INSANE' || difficulty === 'HARD'
+      difficulty === 'HARDCORE' || difficulty === 'INSANE' || difficulty === 'HARD'
         ? beatDur * 0.5
         : difficulty === 'NORMAL'
           ? beatDur * 0.75
@@ -295,7 +295,7 @@ export class FftBeatGenerator {
     const totalBeats = Math.floor(track.durationSec / beatSec);
     for (let b = 0; b < totalBeats; b++) {
       const t0 = b * beatSec;
-      const inDrop = (t0 > track.durationSec * 0.28 && t0 < track.durationSec * 0.58) || t0 > track.durationSec * 0.72;
+      const inDrop = track.stageNo > 1 && ((t0 > track.durationSec * 0.28 && t0 < track.durationSec * 0.58) || t0 > track.durationSec * 0.72);
       const startIdx = Math.floor(t0 * sr);
 
       // 1) Punchy 4-on-the-floor EDM Kick Drum
@@ -323,7 +323,7 @@ export class FftBeatGenerator {
 
       // 3) Driving Offbeat Synth Bass & Arpeggio Lead
       const rootF = scaleNotes[(Math.floor(b / 4) + track.seed) % scaleNotes.length];
-      const subSteps = inDrop ? 4 : 2;
+      const subSteps = track.stageNo === 1 ? 1 : inDrop ? 4 : 2;
       for (let st = 0; st < subSteps; st++) {
         const stStart = Math.floor((t0 + (st * beatSec) / subSteps) * sr);
         const noteLen = Math.min(Math.floor(sr * (beatSec / subSteps) * 0.88), totalSamples - stStart);

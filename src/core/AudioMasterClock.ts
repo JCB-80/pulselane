@@ -1,4 +1,4 @@
-import { GAME_CONFIG } from '../config/gameConfig';
+import { GAME_CONFIG } from '../config/gameConfig.ts';
 
 export class AudioMasterClock {
   private ctx: AudioContext | null = null;
@@ -9,8 +9,7 @@ export class AudioMasterClock {
   private musicSource: AudioBufferSourceNode | null = null;
   private activeBuffer: AudioBuffer | null = null;
   private startAudioTime = 0;
-  private smoothSongSec = 0;
-  private lastPerfMs = 0;
+  private frameSongSec = 0;
   private pausedOffsetSec = 0;
   private playbackRate = 1.0;
   private syncOffsetSec = 0;
@@ -100,8 +99,7 @@ export class AudioMasterClock {
     src.start(now, this.pausedOffsetSec);
     this.musicSource = src;
     this.startAudioTime = now - this.pausedOffsetSec / rate;
-    this.smoothSongSec = this.pausedOffsetSec;
-    this.lastPerfMs = performance.now();
+    this.frameSongSec = this.pausedOffsetSec;
     this.running = true;
   }
 
@@ -139,29 +137,29 @@ export class AudioMasterClock {
     return this.running;
   }
 
-  /** Call ONCE per requestAnimationFrame with the exact VSync timestamp (nowMs) for butter-smooth note motion! */
   tickFrame(nowMs: number): number {
-    if (!this.running || !this.ctx) return this.pausedOffsetSec;
-    const dt = Math.min(0.05, Math.max(0, (nowMs - this.lastPerfMs) * 0.001));
-    this.lastPerfMs = nowMs;
-
-    const audioTime = (this.ctx.currentTime - this.startAudioTime) * this.playbackRate;
-    this.smoothSongSec += dt * this.playbackRate;
-
-    const drift = audioTime - this.smoothSongSec;
-    if (Math.abs(drift) > 0.045) {
-      this.smoothSongSec = audioTime;
-    } else {
-      // Ultra-gentle 3% PLL correction so VSync frame spacing never visibly jumps
-      this.smoothSongSec += drift * 0.03;
-    }
-    return this.smoothSongSec - this.syncOffsetSec;
+    // Prevent small output timestamp corrections from ever pulling a bar back up the lane.
+    this.frameSongSec = Math.max(this.frameSongSec, this.getSongTimeSec(nowMs));
+    return this.frameSongSec;
   }
 
-  /** Read-only current song time (safe to call multiple times per frame on input events) */
-  getSongTimeSec(): number {
+  /** The display and pointer events share the same audible clock. The saved offset is a
+   * complete calibration, not an extra delay to add on top of device latency. */
+  getSongTimeSec(eventMs = performance.now()): number {
     if (!this.running || !this.ctx) return this.pausedOffsetSec;
-    return this.smoothSongSec - this.syncOffsetSec;
+    const nowMs = performance.now();
+    const age = nowMs - eventMs;
+    const eventAge = age >= 0 && age < 250 ? age / 1000 : 0;
+    const current = this.ctx.currentTime;
+    let audible = current - this.syncOffsetSec;
+    if (this.syncOffsetSec === 0 && this.ctx.state === 'running') {
+      const stamp = this.ctx.getOutputTimestamp?.();
+      if (stamp?.contextTime && stamp.performanceTime != null) {
+        const projected = stamp.contextTime + (nowMs - stamp.performanceTime) / 1000;
+        if (projected <= current && current - projected <= .35) audible = projected;
+      }
+    }
+    return (audible - eventAge - this.startAudioTime) * this.playbackRate;
   }
 
   /** Musical "playing the track" feedback: opens filter crystal-clear + transient presence punch on beat hit! */
@@ -180,21 +178,23 @@ export class AudioMasterClock {
     this.musicPunchEq.gain.setTargetAtTime(0, now + 0.03, 0.055);
   }
 
-  /** Beatstar / Magic Tiles "Mute-on-Miss": instantly muffles & ducks the melody on a miss until the next hit! */
-  triggerMissMuffle(): void {
+  /** A short dip acknowledges a miss without masking the next playable beat. */
+  triggerMissMuffle(bpm = 120): void {
     if (!this.ctx || !this.musicFilter || !this.musicGain || !this.musicPunchEq) return;
     const now = this.ctx.currentTime;
+    // Restore the backing groove before the next eighth note, even on a fast stage.
+    const release = Math.min(.08, 9 / bpm);
     this.musicFilter.frequency.cancelScheduledValues(now);
-    this.musicFilter.frequency.setValueAtTime(420, now);
-    this.musicFilter.frequency.setTargetAtTime(16000, now + 0.36, 0.14);
+    this.musicFilter.frequency.setValueAtTime(1400, now);
+    this.musicFilter.frequency.setTargetAtTime(16000, now + release, release * .5);
 
     this.musicGain.gain.cancelScheduledValues(now);
-    this.musicGain.gain.setValueAtTime(0.28, now);
-    this.musicGain.gain.setTargetAtTime(0.9, now + 0.36, 0.14);
+    this.musicGain.gain.setValueAtTime(0.62, now);
+    this.musicGain.gain.setTargetAtTime(0.9, now + release, release * .5);
 
     this.musicPunchEq.gain.cancelScheduledValues(now);
     this.musicPunchEq.gain.setValueAtTime(-4, now);
-    this.musicPunchEq.gain.setTargetAtTime(0, now + 0.36, 0.12);
+    this.musicPunchEq.gain.setTargetAtTime(0, now + release, release * .5);
   }
 
   /** Long-hold slider response: holding lifts melody shimmer; letting go early muffles the track! */

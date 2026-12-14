@@ -1,6 +1,9 @@
 import { BUILTIN_TRACKS, type TrackSpec } from '../config/gameConfig';
 import type { FftBeatGenerator } from '../audio/FftBeatGenerator';
 import type { BeatNode } from '../gameplay/BouncePhysics';
+import { steadyGrid, type BeatGrid } from '../gameplay/SekaiChart';
+import recordings from '../audio/songBeats.json';
+import hardcore from '../audio/hardcoreBeats.json';
 
 export interface LoadedStage {
   track: TrackSpec;
@@ -9,8 +12,11 @@ export interface LoadedStage {
   isCustomMp3: boolean;
 }
 
+const scores: Record<string, { tempo: number; grid: BeatGrid }> = { ...recordings, ...hardcore };
+
 export class StageTourMode {
-  private readonly bufferCache = new Map<string, AudioBuffer>();
+  // Only retain the last recording. Caching every uncompressed stereo track exceeds 500 MB.
+  private cached?: { key: string; buffer: AudioBuffer };
 
   constructor(private readonly generator: FftBeatGenerator) {}
 
@@ -18,11 +24,10 @@ export class StageTourMode {
     return BUILTIN_TRACKS;
   }
 
-  async loadBuiltinStage(ctx: AudioContext, trackId: string): Promise<LoadedStage> {
+  async loadBuiltinStage(ctx: AudioContext, trackId: string): Promise<Omit<LoadedStage, 'nodes'> & { grid: BeatGrid; measured:boolean }> {
     const track = BUILTIN_TRACKS.find((t) => t.id === trackId) || BUILTIN_TRACKS[0];
     const cacheKey = track.audioUrl || track.id;
-    let buffer = this.bufferCache.get(cacheKey);
-    let usedRealAudio = false;
+    let buffer = this.cached?.key === cacheKey ? this.cached.buffer : undefined;
 
     if (!buffer && track.audioUrl) {
       try {
@@ -30,34 +35,20 @@ export class StageTourMode {
         if (resp.ok) {
           const arrBuf = await resp.arrayBuffer();
           buffer = await ctx.decodeAudioData(arrBuf);
-          this.bufferCache.set(cacheKey, buffer);
-          usedRealAudio = true;
+          this.cached = { key: cacheKey, buffer };
         }
       } catch {
         // Fallback to procedural synthesizer if offline audio missing
       }
-    } else if (buffer && track.audioUrl) {
-      usedRealAudio = true;
     }
 
-    if (!buffer) {
-      buffer = this.generator.synthesizeOriginalTrack(ctx, track);
-      this.bufferCache.set(cacheKey, buffer);
-    }
-
-    const effectiveTrack: TrackSpec = usedRealAudio
-      ? { ...track, durationSec: buffer.duration }
-      : track;
-
-    const nodes = usedRealAudio
-      ? this.generator.generateFromAudioBuffer(buffer, track.difficulty, track.bpm, track.seed)
-      : this.generator.generateProceduralChart(
-          track.bpm,
-          track.durationSec,
-          track.seed,
-          track.difficulty
-        );
-    return { track: effectiveTrack, buffer, nodes, isCustomMp3: false };
+    // The fallback is synthesized at the target tempo. Never reuse a missing song's timing map
+    // or cache the substitute as a real recording on the next attempt.
+    const score = buffer && Math.abs(buffer.duration - track.durationSec) < .1 ? scores[track.id] : undefined;
+    if (!buffer) buffer = this.generator.synthesizeOriginalTrack(ctx, track);
+    const speedMult = score ? track.bpm / score.tempo : 1;
+    const grid = score?.grid ?? steadyGrid(track.bpm, buffer.duration);
+    return { measured:!!score, track: { ...track, speedMult, durationSec: buffer.duration }, grid, buffer, isCustomMp3: false };
   }
 
   async loadCustomAudioFile(

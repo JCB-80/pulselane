@@ -1,0 +1,45 @@
+const assert = require('node:assert/strict');
+const {BASE_COINS, beatGuard, reward, reviveCost, tierFor, rankPlayers, dailyPicks, seasonAt} = require('../src/gameplay/LeagueRules.ts');
+assert.equal(BASE_COINS.length,25);
+assert.deepEqual([1,6,12,18,22,25].map(s=>[1,2,3].map(r=>reviveCost(s,r))),
+ [[30,50,75],[90,150,225],[240,400,600],[600,1000,1500],[1500,2500,3750],[3000,5000,7500]]);
+assert.equal(reviveCost(1,1,'ad'),8);
+assert.throws(()=>reviveCost(1,4));
+assert.throws(()=>reviveCost(26,1));
+assert.deepEqual([1,3,4,10,11].map(n=>reward(25,n,'clear',false)),[5000,5000,2500,2500,0]);
+assert.equal(reward(25,1,'ap',true),11250);
+assert.equal(reward(25,1,'fc',false),6000);
+assert.equal(reward(25,11,'ap',true),0);
+assert.equal(tierFor(11,100000,0),1);
+assert.equal(tierFor(18,18500,3),3);
+assert.equal(tierFor(18,18499,3),2);
+assert.equal(tierFor(18,18500,2),2);
+for (const [tier,stage,min,low] of [[1,6,1500,1350],[2,12,6000,5500],[3,18,20000,18500],[4,22,50000,47000],[5,25,100000,95000]]) {
+ assert.equal(tierFor(stage-1,min,tier-1),tier-1);
+ assert.equal(tierFor(stage,min,tier-1),tier);
+ assert.equal(tierFor(stage,low,tier),tier);
+ assert.equal(tierFor(stage,low-1,tier),tier-1);
+}
+const pool=Array.from({length:101},(_,i)=>({id:String(i),highest:25,coins:100000+i,tier:4,fc:0,reached:i}));
+const top=rankPlayers(pool);
+assert.equal(top.filter(p=>p.tier===5).length,100);
+assert.equal(top[100].tier,4);
+assert.equal(top[0].rating,150100);
+assert.equal(top[0].id,'100');
+const tied=[{...pool[0],id:'a',fc:3,reached:9},{...pool[0],id:'b',fc:3,reached:6},{...pool[0],id:'c',fc:2,reached:1}];
+assert.deepEqual(rankPlayers(tied).map(p=>p.id),['b','a','c']);
+assert.equal(seasonAt(Date.parse('2027-01-10T22:59:59+09:00')).locked,false);
+assert.equal(seasonAt(Date.parse('2027-01-10T23:00:00+09:00')).locked,true);
+assert.equal(seasonAt(Date.parse('2027-01-11T00:00:00+09:00')).season,2);
+assert.deepEqual(dailyPicks(1,4),[1]);
+assert.equal(new Set(dailyPicks(7,9)).size,2);
+assert(dailyPicks(7,9).every(n=>n>=5 && n<=7));
+let g={shield:1,streak:0,used:false};
+assert.equal(beatGuard(g,'MISS'),'shield');
+for(let i=0;i<29;i++)beatGuard(g,'GREAT');
+assert.equal(g.shield,0);
+assert.equal(beatGuard(g,'PERFECT'),'restore');
+assert.equal(beatGuard(g,'MISS'),'shield');
+assert.equal(beatGuard(g,'MISS'),'chance');
+assert.equal(beatGuard(g,'MISS'),'death');
+console.log('Economy, placement, KST season, rewards and beat guard passed');

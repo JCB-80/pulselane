@@ -1,6 +1,6 @@
 import type { SekaiJudgeGrade } from '../gameplay/SekaiChart';
 import type { GameStateId } from './StateMachine';
-import type { FailureCause, MissReason, PressFeedback } from '../gameplay/InputFeedback';
+import type { MissReason, PressFeedback } from '../gameplay/InputFeedback';
 
 export interface GameEventMap {
   'state:changed': { from: GameStateId; to: GameStateId };
@@ -10,6 +10,7 @@ export interface GameEventMap {
     combo: number;
     scoreDelta: number;
     timingBias: 'EXACT' | 'FAST' | 'LATE';
+    timingMs?: number;
     isCritical: boolean;
     isFlick: boolean;
     isHold: boolean;
@@ -30,11 +31,12 @@ export interface GameEventMap {
     life: number;
     maxLife: number;
     shields: number;
+    shieldCombo:number;
     speedMult: number;
+    bpm: number;
     audioSuspended: boolean;
     ghostDelta: number | null;
   };
-  'run:miss': { canFreeRevive: boolean; canReviveMore: boolean; progressRatio: number; songTimeSec: number; failureCause: FailureCause };
   'run:complete': {
     trackId: string;
     cleared: boolean;
@@ -48,6 +50,8 @@ export interface GameEventMap {
     isFullCombo: boolean;
     isAllPerfect: boolean;
     gemsEarned: number;
+    settlement?: Promise<import('../services/ServerRankClient').Receipt|null>;
+    timing: { meanErrorMs: number; fast: number; late: number } | null;
   };
 }
 

@@ -76,7 +76,7 @@ async function main() {
       page.on('pageerror', (error) => result.errors.push(String(error)));
       await page.route('**/*', async (route) => {
         const url = new URL(route.request().url());
-        if (url.pathname.startsWith('/api/leaderboard')) return route.abort();
+        if (url.pathname.startsWith('/api/')) return route.abort();
         if (url.origin !== origin) return route.abort();
         return route.continue();
       });
@@ -86,6 +86,7 @@ async function main() {
         result.screenshots.push(filename);
       };
       await page.goto(origin, { waitUntil: 'domcontentloaded' });
+      if (await page.locator('#nb-login-guest').isVisible()) await page.locator('#nb-login-guest').click();
       await page.locator('#nb-play-btn').waitFor({ state: 'visible', timeout: 30000 });
       result.feedbackRules = await page.evaluate(async () => {
         const { explainRejectedPress, judgeFeedback } = await import('/src/gameplay/InputFeedback.ts');
@@ -99,7 +100,7 @@ async function main() {
           accepted: explainRejectedPress([note], 1, 1),
           missed: judgeFeedback('MISS', 'LATE', 'UNPLAYED'),
           released: judgeFeedback('MISS', 'FAST', 'HOLD_RELEASE'),
-          timing: [48, 49, 88, 89, 118, 119, 150, 151].map((n) => evaluateSekaiTiming(n).grade),
+          timing: [53, 54, 88, 89, 118, 119, 150, 151].map((n) => evaluateSekaiTiming(n).grade),
         };
       });
       assert.deepEqual(result.feedbackRules, {
@@ -163,11 +164,15 @@ async function main() {
       } catch { result.shieldScreenshot = 'popup not observed in capture window'; }
       const box = await page.locator('#stage-frame').boundingBox();
       assert(box && box.width > 0 && box.height > 0);
-      const lanes = [0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 0];
+      const lanes = phase==='after'?[]:[0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 0];
       for (let i = 0; i < lanes.length; i++) {
         await page.waitForTimeout(260);
         await page.touchscreen.tap(box.x + box.width * (lanes[i] + 0.5) / 3, box.y + box.height * 0.80);
         if (i === 3 || i === 9) await capture(`playing-${i + 1}`);
+      }
+      if(phase==='after'){
+        await page.locator('.nb-chance-key').waitFor({ state: 'visible', timeout: 15000 });
+        await capture('chance');
       }
       await page.locator('#nb-revive-stop').waitFor({ state: 'visible', timeout: 60000 });
       await capture('failure');
@@ -202,7 +207,8 @@ async function main() {
         assert(shield.shieldHidden, `zero shields shown alongside ${shield.shieldText}`);
       }
       assert.match(result.failureText, /라이프 소진/);
-      assert.match(result.resultText, /LIVE FAILED/);
+      assert.match(result.resultText, /아쉽다|LIVE FAILED/);
+      assert(!result.resultText.includes('ALL PERFECT'), 'a failed run must not be a clear');
       assert.equal(result.errors.length, 0, result.errors.join('\n'));
       await context.close();
       console.log(`${phase} ${profile.name}: entry → play → failure → result → retry passed`);
@@ -210,7 +216,7 @@ async function main() {
     if (phase === 'after' && process.env.NEON_QA_VARIANT === 'final') {
       // Android uses this origin via WebViewAssetLoader. Route it to the actual Vite build;
       // this checks bundled assets in Chromium, not an installed Android WebView.
-      const builtRoot = path.resolve('dist');
+      const builtRoot = path.resolve(process.env.NEON_QA_BUILD_ROOT || 'dist');
       const indexPath = path.join(builtRoot, 'index.html');
       const html = fs.readFileSync(indexPath, 'utf8');
       const entry = html.match(/src="\.\/([^\"]+\.js)"/);
@@ -230,16 +236,15 @@ async function main() {
         return route.fulfill({ path: local });
       });
       await page.goto('https://appassets.androidplatform.net/index.html', { waitUntil: 'domcontentloaded' });
+      if (await page.locator('#nb-login-guest').isVisible()) await page.locator('#nb-login-guest').click();
       await page.locator('#nb-play-btn').waitFor({ state: 'visible', timeout: 30000 });
       await page.screenshot({ path: path.join(output, 'built-s22-lobby.png') });
       await page.locator('#nb-play-btn').click();
       await page.locator('.nb-ingame:not(.nb-hidden)').waitFor({ state: 'visible', timeout: 60000 });
       await page.waitForFunction(() => document.querySelector('#nb-judge').textContent.includes('방어'), null, { timeout: 12000 });
       const box = await page.locator('#stage-frame').boundingBox();
-      for (const lane of [0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 0]) {
-        await page.waitForTimeout(260);
-        await page.touchscreen.tap(box.x + box.width * (lane + 0.5) / 3, box.y + box.height * 0.80);
-      }
+      await page.locator('.nb-chance-key').waitFor({state:'visible', timeout:15000});
+      await page.screenshot({path:path.join(output,'built-s22-chance.png')});
       await page.locator('#nb-revive-stop').waitFor({ state: 'visible', timeout: 60000 });
       assert(await page.locator('#nb-failure-reason').isVisible());
       await page.screenshot({ path: path.join(output, 'built-s22-failure.png') });

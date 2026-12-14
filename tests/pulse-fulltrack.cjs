@@ -17,6 +17,15 @@ async function main() {
   const server = await vite.createServer({ root: process.cwd(), server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
   await server.listen();
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+  let backend, league, leagueOrigin;
+  if(phase==='after'){
+    const {League}=await import('../server/league.mjs');
+    const {leagueServer}=await import('../server/pulselane-rank-server.mjs');
+    league=new League(':memory:');
+    backend=leagueServer(league);
+    await new Promise(resolve=>backend.listen(0,'127.0.0.1',resolve));
+    leagueOrigin='http://127.0.0.1:'+backend.address().port;
+  }
   const browser = await chromium.launch({ executablePath: process.env.NEON_CHROME_EXECUTABLE || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
   const report = { phase, browser: browser.version(), profile: { width: 360, height: 780, dpr: 1 }, errors: [] };
   try {
@@ -25,6 +34,10 @@ async function main() {
     page.on('pageerror', (error) => report.errors.push(String(error)));
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
+      if (leagueOrigin && url.origin===origin && url.pathname==='/api/league') {
+        const response=await route.fetch({url:leagueOrigin+url.pathname});
+        return route.fulfill({response});
+      }
       if (url.origin !== origin || url.pathname.startsWith('/api/')) return route.abort();
       return route.continue();
     });
@@ -39,15 +52,43 @@ async function main() {
     });
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
     await page.locator('#nb-play-btn').waitFor({ state: 'visible', timeout: 30000 });
+    if (await page.locator('#nb-login-guest').isVisible()) await page.locator('#nb-login-guest').click();
+    if(league)await page.locator('[data-server-online]').waitFor({timeout:10000});
     await page.locator('#nb-play-btn').click();
     await page.locator('.nb-ingame:not(.nb-hidden)').waitFor({ state: 'visible', timeout: 60000 });
-    await page.evaluate(() => {
+    await page.evaluate((observeRails) => {
       const app = window.__neonQaApp;
       const stageEl = document.querySelector('#stage-frame');
       const notes = app.activeStage.notes;
       const pending = new Set();
       const holds = new Map();
       const data = window.__fullTrack = { inputs: [], judgments: [], drift: [], blocked: 0, startedAt: performance.now() };
+      if (observeRails) {
+        // Observe the real frame loop without quantizing the pointer driver to a frame.
+        // Headless timestamps are diagnostic only. Physical scan-out and speakers are not simulated.
+        data.launchFrames = [];
+        data.targetFrames = [];
+        const renderer = app.renderer;
+        const draw = renderer.renderFrame;
+        renderer.renderFrame = function (dt, state) {
+          draw.call(this, dt, state);
+          if (state.isLobby || state.notes !== notes || !this.rails) return;
+          const time = state.songTimeSec;
+          const shots = this.rails.shots;
+          const capture = (frames, launch) => {
+            while (frames.length < shots.length) {
+              const { note, at } = shots[frames.length];
+              const target = launch ? at : note.timeSec;
+              if (time < target) break;
+              frames.push({ id: note.id, target, time, delayMs: (time - target) * 1000 / state.playbackRate,
+                depth: this.rails.depth(note.timeSec), lane: note.lane });
+            }
+          };
+          capture(data.launchFrames, true);
+          capture(data.targetFrames, false);
+          if (data.targetFrames.length === notes.length) renderer.renderFrame = draw;
+        };
+      }
       app.bus.on('landing:judged', (event) => data.judgments.push({ ...event, at: app.clock.getSongTimeSec() }));
       app.bus.on('shield:blocked', () => { data.blocked++; });
       const send = (type, lane, pointerId, dy = 0) => {
@@ -80,10 +121,12 @@ async function main() {
           data.inputs.push({ id: note.id, lane: note.lane, kind: note.kind, target: note.timeSec,
             at: now, deltaMs: (now - note.timeSec) * 1000, judged: data.judgments.length > startJudgments });
         }
-        requestAnimationFrame(step);
+        // Real pointer delivery is independent of frame presentation. Don't gate the
+        // input driver on headless screenshot scheduling or discard late judgments.
+        setTimeout(step, 5);
       };
-      requestAnimationFrame(step);
-    });
+      step();
+    }, phase === 'after');
     for (const [fraction, label] of [[0.10, 'early'], [0.50, 'middle'], [0.78, 'late']]) {
       await page.waitForFunction((f) => {
         const app = window.__neonQaApp;
@@ -91,11 +134,12 @@ async function main() {
       }, fraction, { timeout: 120000 });
       await page.screenshot({ path: path.join(output, `${label}.png`) });
     }
-    await page.waitForFunction(() => document.querySelector('#nb-res-retry') || document.querySelector('#nb-revive-stop'), null, { timeout: 120000 });
+    await page.locator('#nb-res-retry:visible, #nb-revive-stop:visible').first().waitFor({ timeout: 75000 });
     if (await page.locator('#nb-revive-stop').isVisible()) {
       await page.screenshot({ path: path.join(output, 'unexpected-failure.png') });
       throw new Error('synthetic pointer replay failed before song end');
     }
+    await page.waitForTimeout(800); // wait for the result score roll to settle
     await page.screenshot({ path: path.join(output, 'result.png') });
     report.resultText = await page.locator('#nb-res-retry').locator('..').locator('..').innerText();
     report.details = await page.evaluate(() => {
@@ -116,12 +160,151 @@ async function main() {
     assert.match(report.resultText, /LIVE CLEAR|FULL COMBO|ALL PERFECT/);
     assert.equal(report.errors.length, 0, report.errors.join('\n'));
     assert(report.details.inputs.length > 0 && report.details.duration > 1);
+    if (phase === 'after') {
+      report.receipt=await page.evaluate(()=>window.__neonQaApp.settlement);
+      assert(report.receipt?.highest===1 && report.receipt.earned>0,'full play must be accepted by league');
+      assert.equal(league.board()[0].coins,report.receipt.earned);
+      const targetCount=report.details.notes.length;
+      assert(targetCount>100,'the full Hydro Drive recording must be playable');
+      assert.equal(report.details.inputs.length,targetCount,'play every bar of Hydro Drive');
+      assert.equal(report.details.launchFrames.length,targetCount,'each box must enter on the renderer clock');
+      assert.equal(report.details.targetFrames.length,targetCount,'no target left behind by the frame loop');
+      for (const [i,n] of report.details.notes.entries()) {
+        const entry=report.details.launchFrames[i], target=report.details.targetFrames[i];
+        assert.equal(entry.id,n.id);
+        assert.equal(target.id,n.id);
+        assert(entry.target < n.timeSec && entry.depth <= 1 && target.depth <= 0);
+        assert.equal(target.target,n.timeSec);
+      }
+      assert.equal(report.details.blocked, 0, 'shields must not hide timing errors');
+      assert(report.details.notes.every(n => n.hit && !n.missed));
+      assert(report.details.inputs.every(n => n.judged), 'each press must be judged');
+      assert.match(await page.locator('#nb-timing-summary').innerText(), /\d+ ms/, 'player feedback needs measured errors');
+      assert(await page.locator('#nb-res-next').isVisible(), 'clear must unlock the next stage');
+      await page.locator('#nb-res-next').click();
+      await page.waitForFunction(() => {
+        const app = window.__neonQaApp;
+        return app.fsm.isPlaying() && app.activeStage.track.stageNo === 2;
+      });
+      // Delay delivery and keep the original pointer timestamps on Glass Skyline.
+      report.secondSong = await page.evaluate(async () => {
+        const app = window.__neonQaApp;
+        const el = document.querySelector('#stage-frame');
+        const box = el.getBoundingClientRect();
+        const events = [];
+        app.bus.on('landing:judged', e => events.push(e));
+        const speed = app.activeStage.track.speedMult;
+        for (const [i, ms] of [-73, 74].entries()) {
+          const note = app.activeStage.notes[i];
+          const target = note.timeSec + ms * speed / 1000;
+          while (app.clock.getSongTimeSec() < target + speed * .022) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+          }
+          const stamp = performance.now() - 1000 * (app.clock.getSongTimeSec() - target) / speed;
+          for (const type of ['pointerdown', 'pointerup']) {
+            const ev = new PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId: i + 200,
+              clientX: box.left + box.width * (note.lane + .5) / 3, clientY: box.top + box.height * .805 });
+            Object.defineProperty(ev, 'timeStamp', { value: stamp });
+            el.dispatchEvent(ev);
+          }
+        }
+        return { speed, events, timing: app.timing };
+      });
+      const { speed, events, timing } = report.secondSong;
+      const second=require('../src/config/gameConfig.ts').BUILTIN_TRACKS[1];
+      assert.equal(speed,second.speedMult,'Glass Skyline uses the rate of its linked audio');
+      if(second.audioUrl.endsWith('.ogg'))assert.equal(speed,1,'the pitch-preserving master plays at normal speed');
+      assert.deepEqual(events.map(e=>e.timingBias), ['FAST','LATE']);
+      assert.deepEqual(events.map(e=>e.grade), ['GREAT','GREAT']);
+      assert.equal(timing.count, 2, 'next stage resets the training summary');
+      assert.equal(timing.fast, 1);
+      assert.equal(timing.late, 1);
+      await page.screenshot({path: path.join(output, 'stage-2-late.png')});
+      await page.locator('#nb-exit-btn').click();
+      await page.locator('#nb-play-btn').waitFor({ state: 'visible' });
+      // Simulate an existing clear history in this disposable context only. Drive a real chord,
+      // a swipe and a sustained note on the fastest recording through the pointer listeners.
+      await page.evaluate(() => {
+        for (let i = 2; i < 25; i++) window.__neonQaApp.storage.markStageCleared(i);
+      });
+      await page.locator('[data-mode="HARDCORE"]').click();
+      await page.locator('#nb-play-btn').click();
+      await page.waitForFunction(() => window.__neonQaApp.activeStage?.track.stageNo === 25);
+      report.hardcore = await page.evaluate(async () => {
+        const app = window.__neonQaApp;
+        const stage = document.querySelector('#stage-frame');
+        const all=app.activeStage.notes;
+        const firstTriple=all.find(n=>n.chordCount===3);
+        const firstSwipe=all.find(n=>n.kind==='FLICK');
+        const firstRibbon=all.find(n=>n.kind==='HOLD' && n.holdTicksSec?.length);
+        if (!firstTriple || !firstSwipe || !firstRibbon) throw Error('Missing Hardcore technique');
+        const until=Math.max(firstTriple.timeSec,firstSwipe.timeSec,firstRibbon.endTimeSec)+.12;
+        const notes=all.filter(n=>n.timeSec<until);
+        const box = stage.getBoundingClientRect();
+        const send = (type, n, dy=0) => stage.dispatchEvent(new PointerEvent(type, {
+          bubbles:true, cancelable:true, pointerType:'touch', pointerId:1000+n.id,
+          clientX: box.left + (n.lane+.5) * box.width/3, clientY: box.top + box.height*.805 + dy
+        }));
+        const pending = new Set(notes), held = new Set();
+        let swipes = 0, tapInstead = 0;
+        const deadline = performance.now() + 1000*(until+7);
+        while (app.clock.getSongTimeSec() < until+.025 && app.fsm.isPlaying() && performance.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 5));
+          const now = app.clock.getSongTimeSec();
+          for (const n of held) if (now >= n.endTimeSec - .03) {
+            send('pointerup',n);
+            held.delete(n);
+          }
+          for (const n of pending) if (now >= n.timeSec - .02) {
+            pending.delete(n);
+            send('pointerdown',n);
+            if (n.kind === 'FLICK') {
+              if (n.hit) tapInstead++;
+              send('pointermove',n,-32);
+              swipes++;
+            }
+            if (n.kind === 'HOLD') held.add(n);
+            else send('pointerup',n);
+          }
+        }
+        const heldTicks = notes.filter(n=>n.holdCompleted).flatMap(n=>n.holdTicksSec.filter(t=>t<=n.lastTickSec));
+        return { swipes, tapInstead, ticks: heldTicks.length, notes: notes.length, missed: notes.filter(n=>!n.hit || n.missed).length,
+          triple: notes.filter(n=>n.chordCount===3).length, held: notes.filter(n=>n.holdCompleted).length };
+      });
+      await page.screenshot({path: path.join(output, 'hardcore-input.png')});
+      assert.equal(report.hardcore.missed, 0);
+      assert(report.hardcore.swipes && report.hardcore.triple >= 3 && report.hardcore.held);
+      assert(report.hardcore.ticks > 0, 'sustain through the measured subdivisions');
+      assert.equal(report.hardcore.tapInstead, 0, 'Hardcore arrows need a swipe');
+      await page.locator('#nb-exit-btn').click();
+      await page.locator('#nb-play-btn').waitFor({ state: 'visible' });
+      // Regression from a 138 ms late press. Inject that single error into the
+      // evaluator and run the real result calculation in this disposable save.
+      report.shield = await page.evaluate(async () => {
+        const app = window.__neonQaApp;
+        app.storage.getSave().shields = 1;
+        await app.startBuiltinRun('st01_funky_overdrive', 'STAGE_TOUR');
+        let result;
+        app.bus.on('run:complete', ev => { result = ev; });
+        app.activeStage.notes.forEach((note, i) => app.resolveNoteHit(note, i === 14 ? 138 : 0));
+        const snap = { hp: app.hp, combo: app.combo, remaining: app.getAvailableShields() };
+        app.finishRun(true);
+        return { ...snap, bads: result.bads, perfects: result.perfects,
+          isFullCombo: result.isFullCombo, isAllPerfect: result.isAllPerfect };
+      });
+      assert.deepEqual(report.shield, { hp: 1000, combo:targetCount-1, remaining:1, bads:1,
+        perfects:targetCount-1, isFullCombo:false, isAllPerfect:false });
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: path.join(output, 'shield-result.png') });
+      assert.equal(report.errors.length, 0, report.errors.join('\n'));
+    }
     assert(report.details.drift.every((sample) => sample.audioState === 'running'));
     report.passed = true;
     console.log(`${phase}: first song finished using ${report.details.inputs.length} synthetic pointer inputs`);
     await context.close();
   } finally {
     fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
+    if(backend){backend.close(); league.close();}
     await browser.close();
     await server.close();
   }

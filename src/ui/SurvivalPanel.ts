@@ -1,0 +1,117 @@
+import { TIERS, type Payment } from '../gameplay/LeagueRules';
+import type { ReviveQuote } from '../services/ServerRankClient';
+import { failureHint, type FailureCause } from '../gameplay/InputFeedback';
+
+export interface ReviveView {
+  turn:number; progress:number; failure:FailureCause; tickets:number;
+  preview?:Promise<ReviveQuote>;
+  accept:(method:Payment|'ticket')=>Promise<boolean>;
+  finish:()=>void;
+}
+
+export function lastChance(root:HTMLElement,start:number,done:(delta:number)=>void) {
+  root.innerHTML=`<div class="nb-chance">
+    <strong>라스트 찬스</strong><span>두 원이 겹칠 때 누르세요</span>
+    <button class="nb-chance-key" aria-label="타이밍에 맞춰 부활"><i></i>지금</button>
+  </div>`;
+  const key=root.querySelector<HTMLButtonElement>('.nb-chance-key')!;
+  const ring=key.querySelector('i')!;
+  let settled=false;
+  const judge=(stamp:number)=>{
+    if (settled || !key.isConnected) return;
+    settled=true;
+    const error=Math.round(stamp-start-500);
+    done(Math.abs(error)<=53 ? error : 1000);
+  };
+  key.onpointerdown=event=>{event.preventDefault();judge(event.timeStamp);};
+  key.onkeydown=event=>{if(!event.repeat && (event.code==='Space'||event.code==='Enter')) judge(event.timeStamp);};
+  key.focus({preventScroll:true});
+  const animate=()=>{
+    if(settled || !key.isConnected) return;
+    const dt=performance.now()-start;
+    ring.style.transform='scale('+Math.max(.75,2.3-1.3*dt/500)+')';
+    key.classList.toggle('on',Math.abs(dt-500)<=53);
+    if(dt>553) judge(start+1000);
+    else requestAnimationFrame(animate);
+  };
+  animate();
+}
+
+export function survivalPanel(root:HTMLElement,view:ReviveView) {
+  root.innerHTML=`<div class="nb-glass nb-card nb-life">
+    <div class="nb-life-title"><strong>라이프 소진</strong><b>5초</b></div>
+    <div class="nb-life-meter"><i></i></div>
+    <div class="nb-life-stage">곡 진행률 ${Math.round(view.progress*100)}% · ${view.turn>3?'부활 3회 소진':view.turn+'차 부활'}</div>
+    <div class="nb-failure-reason" id="nb-failure-reason">${failureHint(view.failure)}</div>
+    <div class="nb-life-info" aria-live="polite"></div><div class="nb-life-actions"></div>
+    <button class="nb-btn nb-sec-btn" id="nb-revive-stop">결과 보기 · 다시 도전</button>
+  </div>`;
+  const box=root.querySelector<HTMLElement>('.nb-life')!;
+  const stop=box.querySelector<HTMLButtonElement>('#nb-revive-stop')!;
+  const info=box.querySelector<HTMLElement>('.nb-life-info')!;
+  const actions=box.querySelector<HTMLElement>('.nb-life-actions')!;
+  const counter=box.querySelector('b')!;
+  const meter=box.querySelector('i')!;
+  const deadline=performance.now()+5000;
+  let busy=false,closed=false;
+  const live=()=>!closed && box.isConnected;
+  const finish=()=>{
+    if(busy || !live()) return;
+    closed=true;
+    view.finish();
+  };
+  stop.onclick=finish;
+  const countdown=()=>{
+    if(!live() || busy) return;
+    const left=Math.max(0,deadline-performance.now());
+    counter.textContent=Math.ceil(left/1000)+'초';
+    meter.style.transform='scaleX('+left/5000+')';
+    if(!left)finish();
+    else requestAnimationFrame(countdown);
+  };
+  countdown();
+  const add=(method:Payment|'ticket',label:string,allowed:boolean,hint='')=>{
+    const btn=document.createElement('button');
+    btn.className='nb-btn '+(method==='coin'?'nb-play-btn':'nb-sec-btn');
+    btn.id='nb-revive-'+method;
+    btn.disabled=!allowed;
+    btn.textContent=label;
+    btn.onclick=async()=>{
+      if(busy || !live() || !allowed || performance.now()>=deadline)return;
+      busy=true;
+      box.querySelectorAll('button').forEach(b=>b.disabled=true);
+      info.textContent='부활 내역 확인 중…';
+      const resumed=await view.accept(method).catch(()=>false);
+      if(!live() || resumed) return;
+      busy=false;
+      stop.disabled=false;
+      info.textContent='부활 미확인 · 서버 잔액을 다시 확인해 주세요.';
+      countdown();
+    };
+    actions.append(btn);
+    if(hint){
+      const small=document.createElement('small');
+      small.textContent=hint;
+      actions.append(small);
+    }
+  };
+  if(view.turn>3){info.textContent='이번 판의 부활 기회를 모두 사용했습니다.';return;}
+  if(!view.preview){
+    info.textContent='로컬 연주 · 시즌 코인과 순위는 그대로입니다.';
+    if(view.tickets) add('ticket','보유 부활권 사용 · '+view.tickets+'장',true);
+    return;
+  }
+  info.textContent='현재 순위와 예상 잔액 확인 중…';
+  void view.preview.then(q=>{
+    if(!live())return;
+    info.textContent=TIERS[q.tier]+' '+q.rank+'위 · '+q.coins.toLocaleString()+' 코인 보유';
+    for(const method of ['coin','ad','vip'] as const){
+      const o=q.options[method];
+      if(method!=='coin' && !o.allowed)continue;
+      const change=o.tier<q.tier?' · '+TIERS[o.tier]+' 강등 예상':'';
+      const hint=o.allowed?'잔액 '+o.coins.toLocaleString()+' · 예상 '+o.rank+'위'+change:'코인 부족';
+      const label=method==='vip'?'VIP 무료 부활':(method==='ad'?'광고 보상 적용':'부활')+' · '+o.cost.toLocaleString()+' 코인';
+      add(method,label,o.allowed,hint);
+    }
+  }).catch(()=>{if(live())info.textContent='서버 연결 실패 · 코인을 차감하지 않았습니다.';});
+}

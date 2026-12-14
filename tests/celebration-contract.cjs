@@ -1,0 +1,58 @@
+/* Scored notes can light up the stage. Shield blocks and failing a run cannot buy or trigger FX. */
+const assert = require('node:assert/strict');
+const { HIT_EFFECT_CATALOG } = require('../src/config/gameConfig.ts');
+const { StageCelebration } = require('../src/render/StageCelebration.ts');
+const fx = new StageCelebration();
+for (const grade of ['GREAT', 'GOOD', 'BAD', 'MISS']) fx.hit(grade, 300);
+fx.hit('PERFECT', 0);
+assert.equal(fx.step(0, .016), null, 'shield and non-perfect hits must not trigger PERFECT');
+fx.hit('PERFECT', 303);
+assert.equal(fx.step(1, .016).level, 0);
+assert.equal(fx.step(1, .75), null);
+assert.equal(fx.step(4, .016), null);
+assert.equal(fx.step(5, .016).level, 1);
+fx.hit('PERFECT', 318);
+assert.equal(fx.step(6, .016).level, 1, 'the next beat must not erase the combo');
+assert.equal(fx.step(6, 2), null, 'do not repeatedly celebrate the same streak');
+assert.equal(fx.step(11, .016).level, 2, 'crossing 10 in a chord');
+assert.equal(fx.step(20, .016).level, 3);
+assert.equal(fx.step(0, .016), null, 'break clears the combo effect');
+assert.equal(fx.step(5, .016).level, 1, 'earn it again on a new streak');
+fx.reset();
+assert.equal(fx.step(0, .016), null);
+assert.equal(HIT_EFFECT_CATALOG.find(e=>e.id==='neon_ring').priceGems, 0);
+assert(HIT_EFFECT_CATALOG.find(e=>e.id==='stellar_wings')?.priceGems > 0);
+assert.equal(HIT_EFFECT_CATALOG.length, new Set(HIT_EFFECT_CATALOG.map(e=>e.id)).size);
+console.log('Perfect, shield, combo thresholds, chords, break, restart and FX catalog passed');
+
+const { BeamShow, beamTier } = require('../src/render/LightPillars.ts');
+for (const [combo, tier] of [[0,0],[1,0],[4,0],[5,1],[9,1],[10,2],[19,2],[20,3],[49,3],[50,4],[99,4],[100,5],[630,5]]) {
+  assert.equal(beamTier(combo), tier, 'wrong beam level '+combo);
+}
+const beams = new BeamShow();
+beams.hit(0,'PERFECT',0);
+beams.step(0,.02);
+assert.equal(beams.energy(0),0,'a shield cannot fire PERFECT lighting');
+beams.hit(1,'PERFECT',300);
+beams.step(1,.01);
+assert(beams.energy(1)>.9 && !beams.energy(0));
+assert(!beams.rig,'warm-up does not fire the side towers');
+beams.hit(0,'PERFECT',300);
+beams.hit(2,'PERFECT',300);
+beams.step(51,.01);
+assert.equal(beams.tier,4);
+assert(beams.energy(0) && beams.energy(2) && beams.rig,'chord across 50');
+beams.step(52,1.5);
+assert(!beams.energy(1) && !beams.rig,'no stuck beams');
+beams.hit(1,'GREAT',210);
+beams.step(103,.01);
+assert.equal(beams.tier,5);
+assert(beams.rig>0,'GREAT keeps the combo');
+beams.hit(1,'MISS',0);
+beams.step(0,.02);
+assert(!beams.energy(1) && !beams.rig && beams.tier===0,'reset after miss');
+beams.hit(0,'PERFECT',320);
+beams.step(23,.01);
+beams.reset();
+assert(beams.tier===0 && !beams.rig && !beams.energy(0),'retry is clear');
+console.log('Light pillars, six tiers, chord, timeout, shield, miss and retry passed');

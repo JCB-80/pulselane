@@ -1,3 +1,7 @@
+import { beatGuard, type BeatGuard } from './gameplay/LeagueRules';
+import type { PracticeLoop, RankedRun, Receipt } from './services/ServerRankClient';
+import type { FailureCause } from './gameplay/InputFeedback';
+import { readSpectrum } from './render/StageRig';
 import {
   BALL_SKINS,
   BEAM_SHAPE_CATALOG,
@@ -7,7 +11,6 @@ import {
   IAP_PRODUCTS,
   NOTE_SKINS,
   PROFILE_TITLE_CATALOG,
-  SHOP_ITEMS,
   STAGE_DECORS,
   type BeamShapeId,
   type GameModeId,
@@ -25,8 +28,11 @@ import { FftBeatGenerator } from './audio/FftBeatGenerator';
 import { SfxSynthesizer } from './audio/SfxSynthesizer';
 import { FeverDirector } from './gameplay/FeverDirector';
 import {
+  beatAt,
+  consumeHoldTicks,
   evaluateSekaiTiming,
   generateSekaiChartFromAudio,
+  type BeatGrid,
   type SekaiJudgeGrade,
   type SekaiNote,
 } from './gameplay/SekaiChart';
@@ -45,10 +51,26 @@ const MAX_HP = 1000;
 interface ActiveSekaiStage {
   track: TrackSpec;
   buffer: AudioBuffer;
+  grid: BeatGrid;
   notes: SekaiNote[];
 }
 
+// Sample a short window of the decoded backing track at the audible playhead.
+// Keep the light meter independent of the hit sounds and the system volume.
+function musicLevel(buffer: AudioBuffer, timeSec: number): number {
+  const samples = buffer.getChannelData(0);
+  const from = Math.max(0, Math.floor((timeSec - .018) * buffer.sampleRate));
+  const until = Math.min(samples.length, from + Math.floor(.024 * buffer.sampleRate));
+  let power = 0, count = 0;
+  for (let i = from; i < until; i += 11) {
+    power += samples[i] ** 2;
+    count++;
+  }
+  return Math.min(1, 3.8 * Math.sqrt(power / Math.max(1, count)));
+}
+
 class NeonBounceSekaiApp {
+  private readonly spectrum = new Float32Array(8);
   private readonly bus = new EventBus();
   private readonly fsm = new StateMachine(this.bus);
   private readonly storage = new OfflineStorage();
@@ -67,6 +89,8 @@ class NeonBounceSekaiApp {
 
   private activeStage: ActiveSekaiStage | null = null;
   private activeMode: GameModeId = 'STAGE_TOUR';
+  private loadGeneration = 0;
+  private timing = { count: 0, absoluteMs: 0, fast: 0, late: 0 };
 
   private score = 0;
   private combo = 0;
@@ -77,8 +101,11 @@ class NeonBounceSekaiApp {
   private bads = 0;
   private misses = 0;
   private hp = MAX_HP;
-  private runVipShield = 0;
-  private freeReviveUsed = false;
+  private guard:BeatGuard={shield:1,streak:0,used:false};
+  private ranked:RankedRun|null=null;
+  private practice?:PracticeLoop;
+  private settlement?:Promise<Receipt|null>;
+  private recoveringUntil=0;
   private revivesUsed = 0;
   private endlessLap = 0;
   private baseSpeedMult = 1.0;
@@ -104,12 +131,13 @@ class NeonBounceSekaiApp {
 
     this.renderer = new SekaiStageRenderer(canvas);
     this.input = new MultiTouchLaneInput(stageEl, {
-      onLanePress: (lane) => this.handleLanePress(lane),
-      onLaneFlick: (lane) => this.handleLaneFlick(lane),
-      onLaneRelease: (lane) => this.handleLaneRelease(lane),
+      onLanePress: (lane, eventMs) => this.handleLanePress(lane, eventMs),
+      onLaneFlick: (lane, eventMs) => this.handleLaneFlick(lane, eventMs),
+      onLaneRelease: (lane, eventMs) => this.handleLaneRelease(lane, eventMs),
     });
 
     this.hud = new MobileHudOverlay(hudRoot, this.bus, this.storage, this.auth, this.serverRank, {
+      onPressControl: (strong) => this.sfx.playControl(strong),
       onStartPlay: (trackId, mode) => void this.startBuiltinRun(trackId, mode),
       onCustomAudioSelected: () => {},
       onEquipOrBuySkin: (skinId, price) => this.storage.unlockOrEquipSkin(skinId, price),
@@ -125,23 +153,18 @@ class NeonBounceSekaiApp {
       onCalibrateTap: () => this.handleCalibrateTap(),
       onClaimVoluntaryReward: () => this.handleClaimFreeGems(),
       onBuyIapProduct: (sku) => this.handleBuyIap(sku),
-      onBuyShopItem: (itemId) => this.handleBuyShopItem(itemId),
       onBuyOrToggleDecor: (decorId) => this.handleBuyOrToggleDecor(decorId),
       onBuyOrEquipNoteSkin: (skinId) => this.handleBuyOrEquipNoteSkin(skinId),
       onBuyOrEquipHitSound: (soundId) => this.handleBuyOrEquipHitSound(soundId),
       onBuyOrEquipHitEffect: (effectId) => this.handleBuyOrEquipHitEffect(effectId),
       onBuyOrEquipBeamShape: (beamId) => this.handleBuyOrEquipBeamShape(beamId),
+      onPreviewRailEq: (id,bpm) => this.sfx.playLanding('PERFECT', 1, false, 2, 69, 1, 1, id, bpm, 0),
       onBuyOrEquipTitle: (titleId) => this.handleBuyOrEquipTitle(titleId),
       onClaimSeasonTier: (level, isPrem) => this.handleClaimSeasonTier(level, isPrem),
-      onBuyEmergencyOffer: () => this.handleBuyEmergencyOffer(),
-      onReviveFree: () => this.resumeFromCheckpoint('FREE'),
-      onReviveTicket: () => this.resumeFromCheckpoint('TICKET'),
-      onReviveGems: () => this.resumeFromCheckpoint('GEMS'),
-      onReviveVoluntaryAd: () => this.handleReviveByAd(),
-      onGiveUpToResult: () => this.finishRun(false),
+      onPractice: (track,mode,loop)=>void this.startBuiltinRun(track,mode,loop),
       onReturnLobby: () => this.returnToLobby(),
       onPlayAgain: () => {
-        if (this.activeStage) this.beginStage(this.activeStage, this.activeMode);
+        if (this.activeStage) void this.startBuiltinRun(this.activeStage.track.id, this.activeMode);
       },
     });
 
@@ -188,28 +211,54 @@ class NeonBounceSekaiApp {
     }) as EventListener);
   }
 
-  private async startBuiltinRun(trackId: string, mode: GameModeId): Promise<void> {
+  private async startBuiltinRun(trackId: string, mode: GameModeId, practice?:PracticeLoop): Promise<void> {
     const tracks = this.stageTour.getBuiltinTracks();
     const targetTrack = tracks.find((t) => t.id === trackId) || tracks[0];
     if (!this.storage.isStageUnlocked(targetTrack.stageNo)) {
       this.hud.renderLobby(false);
       return;
     }
+    const request = ++this.loadGeneration;
     const ctx = this.clock.ensureContext();
     const loaded = await this.stageTour.loadBuiltinStage(ctx, trackId);
+    if (request !== this.loadGeneration) return;
     const notes = generateSekaiChartFromAudio(
       loaded.buffer,
       loaded.track.difficulty,
       loaded.track.seed,
-      loaded.track.stageNo
+      loaded.track.stageNo,
+      loaded.grid,
+      loaded.track.speedMult
     );
-    this.beginStage({ track: loaded.track, buffer: loaded.buffer, notes }, mode);
+    const server=this.serverRank.getCached();
+    if(practice && !server?.practice && !server?.locked && document.documentElement.dataset.edition!=='practice')return;
+    const duration=loaded.buffer.duration/loaded.track.speedMult;
+    if (practice && !(practice.start>=0 && practice.end<=duration+.01 && practice.end>=practice.start+3 &&
+        practice.rate>=.7 && practice.rate<=1.2)) return;
+    if(!practice && server?.locked) practice={start:0,end:duration,rate:1};
+    if(this.settlement){
+      await this.settlement;
+      const p=this.auth.getProfile();
+      await this.serverRank.fetchRank(trackId,p.userId,p.nickname);
+      this.settlement=undefined;
+    }
+    if(request!==this.loadGeneration)return;
+    const ranked=loaded.measured && !this.autoPlayDemo && !practice ?
+      await this.serverRank.begin(loaded.track,mode,notes.length,this.auth.getProfile().userId) : null;
+    if(request!==this.loadGeneration)return;
+    this.ranked=ranked;
+    this.practice=practice;
+    const playable=practice?notes.filter(n=>n.timeSec>=practice.start*loaded.track.speedMult &&
+      n.endTimeSec<practice.end*loaded.track.speedMult):notes;
+    this.beginStage({ track: loaded.track, buffer: loaded.buffer, grid: loaded.grid, notes:playable }, mode);
   }
 
   private beginStage(stage: ActiveSekaiStage, mode: GameModeId): void {
+    this.loadGeneration++;
     this.stopCalibrate();
     this.activeStage = stage;
     this.activeMode = mode;
+    this.timing = { count: 0, absoluteMs: 0, fast: 0, late: 0 };
     this.score = 0;
     this.combo = 0;
     this.maxCombo = 0;
@@ -219,12 +268,12 @@ class NeonBounceSekaiApp {
     this.bads = 0;
     this.misses = 0;
     this.hp = MAX_HP;
-    this.runVipShield = this.storage.getSave().adFreePass ? 1 : 0;
-    this.freeReviveUsed = false;
+    this.guard={shield:1,streak:0,used:false};
+    this.recoveringUntil=0;
     this.revivesUsed = 0;
     this.endlessLap = 0;
     this.baseSpeedMult = stage.track.speedMult || 1.0;
-    this.speedMult = this.baseSpeedMult;
+    this.speedMult = this.baseSpeedMult*(this.practice?.rate??1);
 
     for (const n of stage.notes) {
       n.hit = false;
@@ -236,8 +285,9 @@ class NeonBounceSekaiApp {
 
     this.fever.reset();
     this.input.setEnabled(true);
-    this.clock.start(stage.buffer, 0, this.speedMult);
+    this.clock.start(stage.buffer, (this.practice?.start??0)*this.baseSpeedMult, this.speedMult);
     this.fsm.transition('PLAYING');
+    this.hud.showRunMode(this.practice?'구간 연습 · '+this.practice.rate.toFixed(1)+'×':this.ranked?'시즌 랭킹':'로컬 연주');
   }
 
   private async handleClaimFreeGems(): Promise<void> {
@@ -271,7 +321,6 @@ class NeonBounceSekaiApp {
       const isFirst = this.storage.markFirstGemPurchase();
       const awarded = isFirst ? prod.gems * 2 : prod.gems;
       this.storage.addGems(awarded);
-      if (prod.bonusShields) this.storage.addShields(prod.bonusShields);
       this.sfx.playFeverStart();
       return isFirst
         ? `🔥 첫 결제 2배 보너스 적용! 💎 +${awarded.toLocaleString()} 지급 완료!`
@@ -341,64 +390,63 @@ class NeonBounceSekaiApp {
     return res.msg;
   }
 
-  private async handleBuyEmergencyOffer(): Promise<void> {
-    if (this.storage.getSave().emergencyOfferUsed) return;
-    const res = await this.billing.purchaseProduct({
-      sku: 'nb_emergency_pack',
-      title: '🔥 80% 긴급 탈출 팩 (실드 5 + 부활권 3)',
-      desc: '1회 한정 초특가 · 즉시 라이프 100% 부활 포함',
-      priceLabel: '₩1,200',
-      kind: 'EMERGENCY_PACK',
-      gems: 0,
-    });
-    if (res.ok) {
-      this.storage.activateEmergencyPack();
-      this.resumeFromCheckpoint('AD');
-    }
-  }
-
-  private handleBuyShopItem(itemId: 'shield' | 'revive'): string {
-    const spec = SHOP_ITEMS.find((i) => i.id === itemId);
-    if (!spec) return '아이템을 찾을 수 없습니다.';
-    if (!this.storage.buyConsumable(itemId, spec.priceGems, 1)) {
-      return `젬이 부족합니다! (필요: 💎 ${spec.priceGems})`;
-    }
-    this.sfx.playFeverStart();
-    return `${spec.icon} ${spec.title} 구매 완료!`;
-  }
-
-  private async handleReviveByAd(): Promise<void> {
-    if (this.revivesUsed >= GAME_CONFIG.MAX_REVIVES_PER_RUN) return;
-    const isVip = this.storage.getSave().adFreePass;
-    const res = await this.billing.showRewardedAd('REVIVE', isVip);
-    if (res.ok) this.resumeFromCheckpoint('AD');
-  }
-
-  private resumeFromCheckpoint(kind: 'FREE' | 'TICKET' | 'GEMS' | 'AD'): void {
-    if (!this.activeStage) return;
-    if (this.revivesUsed >= GAME_CONFIG.MAX_REVIVES_PER_RUN) return;
-    if (kind === 'FREE') {
-      if (this.freeReviveUsed) return;
-      this.freeReviveUsed = true;
-    } else if (kind === 'TICKET') {
-      if (!this.storage.consumeReviveTicket()) return;
-    } else if (kind === 'GEMS') {
-      if (!this.storage.spendGems(GAME_CONFIG.REVIVE_GEM_COST)) return;
-    }
-    this.revivesUsed++;
-    this.hp = MAX_HP;
-    const resumeAt = Math.max(0, this.clock.getSongTimeSec() - 1.2);
-    for (const n of this.activeStage.notes) {
-      if (n.timeSec >= resumeAt - 0.1) {
-        n.hit = false;
-        n.missed = false;
-        n.holding = false;
-        n.holdCompleted = false;
-      }
-    }
+  private recover(at:number):void {
+    if (!this.activeStage || this.fsm.state!=='REVIVE_PROMPT') return;
+    this.hp=MAX_HP;
+    this.recoveringUntil=at;
+    // Replay a short count-in without reopening or rewarding an already judged note.
+    const resume=Math.max(0,at-1.2*this.speedMult);
     this.input.setEnabled(true);
-    this.clock.start(this.activeStage.buffer, resumeAt, this.speedMult);
+    this.clock.start(this.activeStage.buffer,resume,this.speedMult);
     this.fsm.transition('PLAYING');
+  }
+
+  private onDeath(at:number,failure:FailureCause):void {
+    if(!this.activeStage)return;
+    this.clock.stop();
+    const version=this.loadGeneration;
+    const turn=this.revivesUsed+1;
+    const run=this.ranked;
+    const current=()=>version===this.loadGeneration && this.fsm.state==='REVIVE_PROMPT';
+    this.hud.showSurvival({
+      turn,progress:Math.min(1,at/this.activeStage.buffer.duration),failure,
+      tickets:this.storage.getSave().reviveTickets,
+      preview:turn<=GAME_CONFIG.MAX_REVIVES_PER_RUN?run?.quote(turn):undefined,
+      accept:async method=>{
+        if (!current() || turn>GAME_CONFIG.MAX_REVIVES_PER_RUN || this.revivesUsed!==turn-1) return false;
+        if (method==='ticket') {
+          if(run || !this.storage.consumeReviveTicket())return false;
+        } else {
+          if(!run)return false;
+          await run.revive(turn,method);
+          if(!current())return false;
+        }
+        this.revivesUsed=turn;
+        this.recover(at);
+        return true;
+      },
+      finish:()=>{if(current())this.finishRun(false);},
+    });
+  }
+
+  private interruptBeat(chance:boolean,failure:FailureCause):void {
+    const stage=this.activeStage;
+    if(!stage || !this.fsm.isPlaying())return;
+    const at=this.clock.pause();
+    this.input.setEnabled(false);
+    this.fsm.transition('REVIVE_PROMPT');
+    if(!chance){this.onDeath(at,failure);return;}
+    const version=this.loadGeneration;
+    // Put the next subdivision at the centre of the 500ms recovery cue.
+    const end=stage.grid.find(g=>g[0]/1000>at+.05*this.speedMult);
+    const cueRate=Math.min(this.speedMult*.85,end?(end[0]/1000-at)*2:this.speedMult*.45);
+    this.clock.start(stage.buffer,at,cueRate);
+    this.hud.showLastChance(performance.now(),delta=>{
+      if(version!==this.loadGeneration || this.fsm.state!=='REVIVE_PROMPT')return;
+      this.ranked?.events.push([0,delta]);
+      if(Math.abs(delta)<=53)this.recover(at);
+      else this.onDeath(at,failure);
+    });
   }
 
   private finishRun(cleared = true): void {
@@ -406,7 +454,7 @@ class NeonBounceSekaiApp {
     this.input.setEnabled(false);
 
     const diffBonus =
-      this.activeStage?.track.difficulty === 'INSANE'
+      this.activeStage?.track.difficulty === 'HARDCORE' || this.activeStage?.track.difficulty === 'INSANE'
         ? 25
         : this.activeStage?.track.difficulty === 'HARD'
           ? 18
@@ -415,23 +463,23 @@ class NeonBounceSekaiApp {
             : 8;
     const scoreGems = Math.min(25, Math.floor(this.score / 12000));
     const baseGems = (cleared ? 15 + diffBonus : 5) + scoreGems;
-    const gemsEarned = this.storage.getSave().adFreePass ? baseGems * 2 : baseGems;
+    const gemsEarned = this.autoPlayDemo || this.practice ? 0 : baseGems;
     this.storage.addGems(gemsEarned);
-    this.storage.addSeasonXp(cleared ? 180 + diffBonus * 3 : 60);
+    if(!this.autoPlayDemo && !this.practice)this.storage.addSeasonXp(cleared ? 180 + diffBonus * 3 : 60);
 
     const trackId = this.activeStage?.track.id ?? 'st01_funky_overdrive';
-    if (this.activeStage) {
+    if (this.activeStage && !this.practice && !this.autoPlayDemo) {
       if (cleared && this.activeStage.track.stageNo > 0) {
         this.storage.markStageCleared(this.activeStage.track.stageNo);
       }
       this.storage.recordTrackResult(trackId, this.score, []);
-      const prof = this.auth.getProfile();
-      void this.serverRank.submitScore(trackId, prof.userId, prof.nickname, this.score);
     }
 
     const isFullCombo = cleared && this.goods === 0 && this.bads === 0 && this.misses === 0;
     const isAllPerfect = isFullCombo && this.greats === 0;
 
+    this.settlement=cleared?this.ranked?.finish():undefined;
+    this.ranked=null;
     this.fsm.transition('RESULT');
     this.bus.emit('run:complete', {
       trackId,
@@ -445,32 +493,29 @@ class NeonBounceSekaiApp {
       misses: this.misses,
       isFullCombo,
       isAllPerfect,
-      gemsEarned,
+      gemsEarned, settlement:this.settlement,
+      timing: this.timing.count ? {
+        meanErrorMs: Math.round(this.timing.absoluteMs / this.timing.count),
+        fast: this.timing.fast,
+        late: this.timing.late,
+      } : null,
     });
   }
 
   private returnToLobby(): void {
+    this.loadGeneration++;
     this.clock.stop();
     this.input.setEnabled(false);
     this.fsm.transition('LOBBY');
   }
 
-  private getAvailableShields(): number {
-    return this.runVipShield + this.storage.getSave().shields;
-  }
-
-  private tryConsumeShield(): boolean {
-    if (this.runVipShield > 0) {
-      this.runVipShield--;
-      return true;
-    }
-    return this.storage.consumeShield();
-  }
+  private getAvailableShields(): number { return this.guard.shield; }
 
   private findClosestNoteInLane(lane: 0 | 1 | 2, songTime: number, maxWindowSec = 0.155): SekaiNote | null {
     if (!this.activeStage) return null;
     let best: SekaiNote | null = null;
-    let bestDiff = maxWindowSec;
+    const windowSec = maxWindowSec * this.speedMult;
+    let bestDiff = windowSec;
     for (const n of this.activeStage.notes) {
       if (n.hit || n.missed || n.lane !== lane) continue;
       const diff = Math.abs(n.timeSec - songTime);
@@ -478,42 +523,54 @@ class NeonBounceSekaiApp {
         bestDiff = diff;
         best = n;
       }
-      if (n.timeSec > songTime + maxWindowSec) break;
+      if (n.timeSec > songTime + windowSec) break;
     }
     return best;
   }
 
-  private handleLanePress(lane: 0 | 1 | 2): void {
+  private handleLanePress(lane: 0 | 1 | 2, eventMs: number): void {
     if (!this.fsm.isPlaying() || !this.activeStage) return;
-    const songTime = this.clock.getSongTimeSec();
+    const songTime = this.clock.getSongTimeSec(eventMs);
     const note = this.findClosestNoteInLane(lane, songTime, 0.155);
     if (!note) {
-      const reason = explainRejectedPress(this.activeStage.notes, lane, songTime);
+      const reason = explainRejectedPress(this.activeStage.notes, lane, songTime, this.speedMult);
       if (reason) this.bus.emit('input:feedback', { reason });
       return;
     }
 
-    const signedMs = (songTime - note.timeSec) * 1000;
+    const signedMs = (songTime - note.timeSec) * 1000 / this.speedMult;
     const deltaMs = Math.abs(signedMs);
-    if (note.kind === 'FLICK' && deltaMs > 65) return;
+    // Keep the close-tap assist in the tour. Hardcore arrows are judged at the swipe itself.
+    if (note.kind === 'FLICK' && (this.activeStage.track.difficulty === 'HARDCORE' || deltaMs > 65)) return;
     this.resolveNoteHit(note, signedMs);
   }
 
-  private handleLaneFlick(lane: 0 | 1 | 2): void {
+  private handleLaneFlick(lane: 0 | 1 | 2, eventMs: number): void {
     if (!this.fsm.isPlaying() || !this.activeStage) return;
-    const songTime = this.clock.getSongTimeSec();
+    const songTime = this.clock.getSongTimeSec(eventMs);
     const note = this.findClosestNoteInLane(lane, songTime, 0.165);
     if (!note || note.kind !== 'FLICK') return;
-    const signedMs = (songTime - note.timeSec) * 1000;
-    this.resolveNoteHit(note, Math.sign(signedMs) * Math.min(Math.abs(signedMs), 40));
+    const signedMs = (songTime - note.timeSec) * 1000 / this.speedMult;
+    this.resolveNoteHit(note, signedMs);
   }
 
-  private handleLaneRelease(lane: 0 | 1 | 2): void {
+  private creditHoldTicks(note: SekaiNote, songTime: number): void {
+    const ticks = consumeHoldTicks(note, songTime);
+    for (let i = 0; i < ticks; i++) {
+      this.combo++;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.score += Math.round(90 * this.fever.getMultiplier());
+      this.fever.addGauge(2.5);
+    }
+  }
+
+  private handleLaneRelease(lane: 0 | 1 | 2, eventMs: number): void {
     if (!this.fsm.isPlaying() || !this.activeStage) return;
-    const songTime = this.clock.getSongTimeSec();
+    const songTime = this.clock.getSongTimeSec(eventMs);
     for (const n of this.activeStage.notes) {
       if (n.kind === 'HOLD' && n.holding && !n.holdCompleted && n.lane === lane) {
-        if (n.endTimeSec - songTime <= 0.15) {
+        this.creditHoldTicks(n, songTime);
+        if (n.endTimeSec - songTime <= 0.15 * this.speedMult) {
           n.holding = false;
           n.holdCompleted = true;
           this.applyJudgment(n, 'PERFECT', 1.0, true, 5, 'EXACT');
@@ -531,14 +588,20 @@ class NeonBounceSekaiApp {
     const res = evaluateSekaiTiming(absDeltaMs);
     const bias: 'EXACT' | 'FAST' | 'LATE' =
       res.grade === 'PERFECT' ? 'EXACT' : signedDeltaMs < 0 ? 'FAST' : 'LATE';
+    if (!this.autoPlayDemo) {
+      this.timing.count++;
+      this.timing.absoluteMs += absDeltaMs;
+      if (bias === 'FAST') this.timing.fast++;
+      if (bias === 'LATE') this.timing.late++;
+    }
     note.hit = true;
     if (note.kind === 'HOLD' && res.keepsCombo) {
       note.holding = true;
-      note.lastTickSec = this.clock.getSongTimeSec();
+      note.lastTickSec = note.timeSec;
     } else if (note.kind === 'HOLD') {
       note.missed = true;
     }
-    this.applyJudgment(note, res.grade, res.scoreRatio, res.keepsCombo, res.hpDelta, bias);
+    this.applyJudgment(note, res.grade, res.scoreRatio, res.keepsCombo, res.hpDelta, bias, undefined, signedDeltaMs);
   }
 
   private applyJudgment(
@@ -548,21 +611,27 @@ class NeonBounceSekaiApp {
     keepsCombo: boolean,
     hpDelta: number,
     timingBias: 'EXACT' | 'FAST' | 'LATE',
-    reason?: MissReason
+    reason?: MissReason,
+    timingMs?: number
   ): void {
+    const tail=note.kind==='HOLD' && timingMs==null && note.hit;
+    const delta=grade==='MISS'?1000:timingMs==null?0:Math.sign(timingMs)*Math.ceil(Math.abs(timingMs));
+    this.ranked?.events.push([tail?-note.id:note.id,delta]);
+    const safety=beatGuard(this.guard,grade);
     if (grade === 'MISS' || grade === 'BAD') {
-      if (this.tryConsumeShield()) {
+      // A shield protects life and the live streak, never the training record or AP title.
+      if (grade === 'BAD') this.bads++;
+      else this.misses++;
+      if (safety==='shield') {
         this.sfx.playFeverStart();
         this.renderer.triggerHit(note.lane, 'PERFECT', true, false, 0);
         this.bus.emit('shield:blocked', { remainShields: this.getAvailableShields() });
         return;
       }
       this.combo = 0;
-      if (grade === 'BAD') this.bads++;
-      else this.misses++;
       this.hp = Math.max(0, this.hp + hpDelta);
       this.fever.addGauge(-20);
-      this.clock.triggerMissMuffle();
+      this.clock.triggerMissMuffle(this.activeStage?.track.bpm);
       this.sfx.playLanding('MISS', 0, false, note.lane + 1);
       this.renderer.triggerHit(note.lane, grade, false, false, 0);
 
@@ -572,25 +641,16 @@ class NeonBounceSekaiApp {
         combo: 0,
         scoreDelta: 0,
         timingBias,
+        timingMs,
         reason,
         isCritical: note.kind === 'CRITICAL',
         isFlick: note.kind === 'FLICK',
         isHold: note.kind === 'HOLD',
       });
 
-      if (this.hp <= 0) {
-        this.clock.pause();
-        this.input.setEnabled(false);
-        this.fsm.transition('REVIVE_PROMPT');
-        const dur = Math.max(1, this.activeStage?.track.durationSec || 60);
-        const nowSec = this.clock.getSongTimeSec();
-        this.bus.emit('run:miss', {
-          canFreeRevive: !this.freeReviveUsed,
-          canReviveMore: this.revivesUsed < GAME_CONFIG.MAX_REVIVES_PER_RUN,
-          progressRatio: Math.min(1, nowSec / dur),
-          songTimeSec: nowSec,
-          failureCause: reason ?? (timingBias === 'FAST' ? 'FAST' : 'LATE'),
-        });
+      if(!this.practice){
+        this.hp=0;
+        this.interruptBeat(safety==='chance',reason ?? (timingBias === 'FAST' ? 'FAST' : 'LATE'));
       }
       return;
     }
@@ -614,7 +674,9 @@ class NeonBounceSekaiApp {
 
     this.fever.addGauge(grade === 'PERFECT' ? 10 : grade === 'GREAT' ? 6 : 2);
     this.clock.triggerHitPunch(grade === 'PERFECT');
-    this.sfx.playLanding(grade === 'PERFECT' ? 'PERFECT' : 'GREAT', this.combo, note.kind === 'FLICK', note.lane + 1);
+    this.sfx.playLanding(grade === 'PERFECT' ? 'PERFECT' : 'GREAT', this.combo, note.kind === 'FLICK',
+      note.lane + 1, note.midi, this.speedMult, note.chordCount,
+      this.storage.getSave().equippedRailEq, this.activeStage!.track.bpm * this.speedMult / this.baseSpeedMult, timingMs);
     this.renderer.triggerHit(note.lane, grade, note.kind === 'CRITICAL', note.kind === 'FLICK', scoreDelta);
 
     this.bus.emit('landing:judged', {
@@ -623,10 +685,12 @@ class NeonBounceSekaiApp {
       combo: this.combo,
       scoreDelta,
       timingBias,
+      timingMs,
       isCritical: note.kind === 'CRITICAL',
       isFlick: note.kind === 'FLICK',
       isHold: note.kind === 'HOLD',
     });
+    if(safety==='restore') this.hud.showShieldRestore();
   }
 
   private startCalibrate(): void {
@@ -690,6 +754,9 @@ class NeonBounceSekaiApp {
     } else {
       this.renderer.renderFrame(dtSec, {
         songTimeSec: 0,
+        beat: 0,
+        musicLevel: 0,
+        playbackRate: 1,
         notes: [],
         heldLanes: [false, false, false],
         noteSpeed: this.storage.getSave().noteSpeed,
@@ -718,10 +785,14 @@ class NeonBounceSekaiApp {
     const songTime = this.clock.tickFrame(nowMs);
     const duration = Math.max(1, stage.track.durationSec);
 
-    if (songTime >= duration - 0.15) {
+    if (this.practice && songTime>=this.practice.end*this.baseSpeedMult) {
+      this.beginStage(stage,this.activeMode);
+      return;
+    }
+    if (!this.practice && songTime >= duration - 0.15) {
       if (this.activeMode === 'OVERDRIVE_ENDLESS') {
         this.endlessLap++;
-        this.speedMult = Math.min(1.25, this.baseSpeedMult + this.endlessLap * 0.05);
+        this.speedMult = Math.min(this.baseSpeedMult * 1.25, this.baseSpeedMult + this.endlessLap * 0.05);
         for (const n of stage.notes) {
           n.hit = false;
           n.missed = false;
@@ -750,31 +821,26 @@ class NeonBounceSekaiApp {
 
       // Active HOLD ribbon ticking & completion
       if (n.kind === 'HOLD' && n.holding) {
-        const laneStillHeld = this.autoPlayDemo || this.input.isLaneHeld(n.lane);
-        if (!laneStillHeld && n.endTimeSec - songTime > 0.15) {
+        const laneStillHeld = songTime<this.recoveringUntil || this.autoPlayDemo || this.input.isLaneHeld(n.lane);
+        if (!laneStillHeld && n.endTimeSec - songTime > 0.15 * this.speedMult) {
           n.holding = false;
           n.missed = true;
           this.applyJudgment(n, 'MISS', 0, false, -60, 'FAST', 'HOLD_RELEASE');
+          if(!this.fsm.isPlaying())return;
           continue;
         }
+        this.creditHoldTicks(n, songTime);
         if (songTime >= n.endTimeSec) {
           n.holding = false;
           n.holdCompleted = true;
           this.applyJudgment(n, 'PERFECT', 1.0, true, 8, 'EXACT');
           continue;
         }
-        if (songTime - n.lastTickSec >= 0.16) {
-          n.lastTickSec = songTime;
-          this.combo++;
-          this.maxCombo = Math.max(this.maxCombo, this.combo);
-          this.score += Math.round(90 * this.fever.getMultiplier());
-          this.fever.addGauge(2.5);
-        }
         continue;
       }
 
       // Passed judgment window (+155ms) without hit -> MISS!
-      if (!n.hit && songTime - n.timeSec > 0.155) {
+      if (!n.hit && songTime - n.timeSec > 0.155 * this.speedMult) {
         n.missed = true;
         this.applyJudgment(n, 'MISS', 0, false, -80, 'LATE', 'UNPLAYED');
         if (!this.fsm.isPlaying()) return;
@@ -807,13 +873,22 @@ class NeonBounceSekaiApp {
       life: this.hp,
       maxLife: MAX_HP,
       shields: this.getAvailableShields(),
+      shieldCombo:this.guard.streak,
       speedMult: this.speedMult,
+      bpm: Math.round(stage.track.bpm * this.speedMult / this.baseSpeedMult),
       audioSuspended: this.clock.isAudioSuspended(),
       ghostDelta,
     });
 
     this.renderer.renderFrame(dtSec, {
       songTimeSec: songTime,
+      beat: beatAt(stage.grid, songTime),
+      musicLevel: musicLevel(stage.buffer, songTime),
+      grid: stage.grid,
+      bpm: stage.track.bpm * this.speedMult / this.baseSpeedMult,
+      spectrum: readSpectrum(stage.buffer,songTime,this.speedMult,this.spectrum),
+      railEq: this.storage.getSave().equippedRailEq,
+      playbackRate: this.speedMult,
       notes: stage.notes,
       heldLanes,
       noteSpeed: this.storage.getSave().noteSpeed,

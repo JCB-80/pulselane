@@ -1,4 +1,5 @@
 import type { DifficultyTier } from '../config/gameConfig';
+import { BUILTIN_TRACKS } from '../config/gameConfig.ts';
 
 export type SekaiNoteKind = 'TAP' | 'CRITICAL' | 'FLICK' | 'HOLD';
 export type SekaiJudgeGrade = 'PERFECT' | 'GREAT' | 'GOOD' | 'BAD' | 'MISS';
@@ -10,6 +11,8 @@ export interface SekaiNote {
   readonly endTimeSec: number; // > timeSec for HOLD notes
   readonly kind: SekaiNoteKind;
   readonly chordCount: number; // 1 = single, 2 = 2-finger chord, 3 = 3-finger chord
+  readonly midi?: number;
+  readonly holdTicksSec?: readonly number[];
   hit: boolean;
   missed: boolean;
   holding: boolean;
@@ -44,246 +47,160 @@ export function evaluateSekaiTiming(absDeltaMs: number): SekaiJudgeResult {
   return { grade: 'MISS', scoreRatio: 0, keepsCombo: false, hpDelta: -80 };
 }
 
-/**
- * Generates an authentic 3-Finger Portrait Project SEKAI-style chart directly from an AudioBuffer:
- * - True autocorrelation BPM + downbeat phase alignment
- * - Taps, Gold Critical Taps, Pink Flicks, Emerald Long-Holds, and 2-3 Finger Simultaneous Chords!
+function introScore(duration: number, grid: BeatGrid): SekaiNote[] {
+  // Use the performed downbeats, including the four-beat lead-in. Let rests pass silently.
+  const lanes = [0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1, 2, 1, 0, 0, 1, 2, 1, 0] as const;
+  const notes: SekaiNote[] = [];
+  for(let i=8;i<grid.length;i+=4) {
+    const [ms, power, midi] = grid[i];
+    const timeSec = ms/1000;
+    if (timeSec > duration-.55) break;
+    if (power < 20) continue;
+    const lane=lanes[notes.length%lanes.length];
+    notes.push({ id:notes.length+1, timeSec, endTimeSec:timeSec, lane, kind:'TAP', midi, chordCount:1,
+      hit:false, missed:false, holding:false, holdCompleted:false, lastTickSec:timeSec });
+  }
+  return notes;
+}
+
+/** Milliseconds in the original recording, onset strength (0–100), MIDI pitch or 0 for percussion.
+ * Even rows mark beats. Odd rows are candidate subdivisions, never a second clock.
  */
+export type BeatGrid = readonly (readonly number[])[];
+
+/** Credit each recorded subdivision at most once, including when a frame spans multiple ticks. */
+export function consumeHoldTicks(note: SekaiNote, throughSec: number): number {
+  let count = 0;
+  for (const tick of note.holdTicksSec ?? []) {
+    if (tick > throughSec) break;
+    if (tick <= note.lastTickSec) continue;
+    note.lastTickSec = tick;
+    count++;
+  }
+  return count;
+}
+
+export function steadyGrid(bpm: number, durationSec: number): BeatGrid {
+  return Array.from({ length: Math.floor(durationSec * bpm / 30) }, (_, i) =>
+    [i * 30000 / bpm, i % 8 === 0 ? 95 : i % 2 === 0 ? 65 : 35, 0]);
+}
+
+/** Prefer strong subdivisions within a four-bar phrase. Keep space on both sides of a fast tap. */
+function phraseSlots(grid: BeatGrid, start: number, stage: number, rate: number): number[] {
+  const full: number[] = [];
+  const between: number[] = [];
+  const end = Math.min(start + 32, grid.length);
+  for (let i = start; i < end; i += 2) {
+    full.push(i);
+    if (i + 2 >= grid.length || stage < 7) continue;
+    const gap = Math.min(grid[i + 1][0] - grid[i][0], grid[i + 2][0] - grid[i + 1][0]);
+    if (gap >= 126 * rate && grid[i + 1][1] >= 20) between.push(i + 1);
+  }
+  const accents = (a: number, b: number) => grid[b][1] - grid[a][1];
+  if (stage < 6) {
+    const anchors = full.filter((_, i) => i % 2 === 0);
+    const spare = full.filter((_, i) => i % 2 === 1).sort(accents);
+    return anchors.concat(spare.slice(0, Math.round(spare.length * (stage - 2) / 4))).sort((a, b) => a - b);
+  }
+  const count = Math.round(full.length * (stage - 6) / 16);
+  return full.concat(between.sort(accents).slice(0, count)).sort((a, b) => a - b);
+}
+
 export function generateSekaiChartFromAudio(
   buffer: AudioBuffer,
   difficulty: DifficultyTier,
   seed: number,
-  stageNo = 1
+  stageNo = 1,
+  recording?: BeatGrid,
+  playbackRate = BUILTIN_TRACKS[stageNo - 1]?.speedMult ?? 1
 ): SekaiNote[] {
-  const sourceRate = buffer.sampleRate;
-  // Analyse the first track on the same sample grid across common device rates.
-  // This changes chart analysis only; the AudioBuffer used for playback is untouched.
-  const sr = stageNo === 1 && sourceRate >= 32000 ? 44100 : sourceRate;
-  const resample = (source: Float32Array): Float32Array => {
-    if (sr === sourceRate) return source;
-    const out = new Float32Array(Math.round(source.length * sr / sourceRate));
-    const last = source.length - 1;
-    for (let i = 0; i < out.length; i++) {
-      const pos = i * sourceRate / sr;
-      const left = Math.min(last, Math.floor(pos));
-      const fraction = pos - left;
-      out[i] = source[left] + (source[Math.min(last, left + 1)] - source[left]) * fraction;
-    }
-    return out;
-  };
-  const ch0 = resample(buffer.getChannelData(0));
-  const ch1 = buffer.numberOfChannels > 1 ? resample(buffer.getChannelData(1)) : ch0;
-  const len = ch0.length;
-
-  const frameSize = 1024;
-  const hop = 512;
-  const numFrames = Math.floor((len - frameSize) / hop);
-  const frameDur = hop / sr;
-
-  const lowE = new Float32Array(numFrames);
-  const midE = new Float32Array(numFrames);
-  const hiE = new Float32Array(numFrames);
-  const rmsArr = new Float32Array(numFrames);
-
-  let lpState = 0;
-  let lpMidState = 0;
-  const alphaLow = Math.min(0.25, (2 * Math.PI * 150) / sr);
-  const alphaMid = Math.min(0.65, (2 * Math.PI * 2000) / sr);
-
-  let totalRms = 0;
-  for (let f = 0; f < numFrames; f++) {
-    const start = f * hop;
-    let eL = 0, eM = 0, eH = 0, eTot = 0;
-    for (let i = 0; i < frameSize; i++) {
-      const s = 0.5 * (ch0[start + i] + ch1[start + i]);
-      lpState += alphaLow * (s - lpState);
-      lpMidState += alphaMid * (s - lpMidState);
-      const low = lpState;
-      const mid = lpMidState - lpState;
-      const hi = s - lpMidState;
-      eL += low * low;
-      eM += mid * mid;
-      eH += hi * hi;
-      eTot += s * s;
-    }
-    lowE[f] = eL / frameSize;
-    midE[f] = eM / frameSize;
-    hiE[f] = eH / frameSize;
-    rmsArr[f] = Math.sqrt(eTot / frameSize);
-    totalRms += rmsArr[f];
-  }
-  const meanRms = totalRms / Math.max(1, numFrames);
-
-  // 1) True BPM Detection via low-band kick onset autocorrelation (95..178 BPM)
-  const kickOnset = new Float32Array(numFrames);
-  for (let f = 1; f < numFrames; f++) {
-    kickOnset[f] = Math.max(0, lowE[f] - lowE[f - 1]);
-  }
-  const maxScan = Math.min(numFrames, Math.floor(35 / frameDur));
-  let bestLag = Math.round((60 / 128) / frameDur);
-  let bestCorr = -1;
-  const minLag = Math.max(4, Math.round((60 / 178) / frameDur));
-  const maxLag = Math.min(Math.floor(maxScan * 0.4), Math.round((60 / 95) / frameDur));
-  for (let lag = minLag; lag <= maxLag; lag++) {
-    let sum = 0;
-    for (let f = 0; f < maxScan - lag; f += 2) {
-      sum += kickOnset[f] * kickOnset[f + lag];
-    }
-    if (sum > bestCorr) {
-      bestCorr = sum;
-      bestLag = lag;
-    }
-  }
-  const beatSec = bestLag * frameDur;
-
-  // 2) Exact Downbeat Phase
-  let bestPhase = 0;
-  let bestPhaseScore = -1;
-  for (let p = 0; p < 32; p++) {
-    const cand = (p / 32) * beatSec;
-    let sum = 0;
-    for (let t = cand; t < Math.min(buffer.duration - 0.5, 45); t += beatSec) {
-      const fi = Math.min(numFrames - 1, Math.max(0, Math.round(t / frameDur)));
-      sum += kickOnset[fi] * 2.0 + lowE[fi];
-    }
-    if (sum > bestPhaseScore) {
-      bestPhaseScore = sum;
-      bestPhase = cand;
-    }
-  }
-
-  let rng = (seed * 2654435761) | 0;
-  const rnd = () => {
-    rng = (rng * 1664525 + 1013904223) | 0;
-    return ((rng >>> 0) % 10000) / 10000;
-  };
-
+  const track = BUILTIN_TRACKS[stageNo - 1];
+  const grid = recording ?? steadyGrid(track?.bpm ?? 120, buffer.duration);
+  if (stageNo === 1) return introScore(buffer.duration, grid);
+  const rate = recording ? playbackRate : 1;
   const notes: SekaiNote[] = [];
-  let nextId = 1;
-  // Track when each lane becomes free (for HOLD notes)
-  const laneBusyUntil = [0, 0, 0];
-  let prevLane: 0 | 1 | 2 = 1;
+  const audible = (i: number) => grid[i]?.[1] >= 20;
+  const freeAfter = [-1, -1, -1];
+  const lanes = [0, 1, 2] as const;
+  let previousLane = seed % 3;
+  let previousPitch = 0;
+  const lastPlayable = buffer.duration - .55 * rate;
+  const start = grid[8]?.[0] / rate >= 1400 ? 8 : 16;
+  for (let phrase = start; phrase < grid.length; phrase += 32) {
+    // Beat tracking bridges rests for lighting and motion. Only play measured attacks.
+    const slots = phraseSlots(grid, phrase, stageNo, rate).filter(audible);
+    const phraseNo = (phrase - start) / 32;
+    // Stage changes set the density. The recording chooses where those accents fall.
+    // Reserve a sustained note on the second bar so that chords never take over every hold.
+    const priority = (i: number) => grid[i][1] + (i % 8 === 0 ? 15 : 0);
+    const onsets = slots.filter(i => i % 2 === 0 && i > start && grid[i][1] >= 38)
+      .sort((a, b) => priority(b) - priority(a));
+    const sustain = stageNo === 23 ? 6 : 4;
+    const hold = stageNo >= 4 ? onsets.find(i => i >= phrase + 8 && i <= phrase + 14 &&
+      grid[i][2] && audible(i + sustain) && grid[i + sustain][0] / 1000 < lastPlayable) : undefined;
+    const budget = stageNo <= 2 ? 0 : stageNo < 5 ? phraseNo % 2 : 1 + Math.floor((stageNo - 5) / 3);
+    const chords = onsets.filter(i => hold == null || i < hold || i > hold + sustain)
+      .slice(0, Math.round(budget * Math.min(1, (grid.length - phrase) / 32)));
+    const flicks = difficulty === 'EASY' ? [] : onsets
+      .filter(i => i !== hold && !chords.includes(i) && grid[i][2] >= 64)
+      .slice(0, stageNo < 11 ? 1 : stageNo < 16 ? 2 : stageNo >= 24 ? 4 : 3);
+    for (const i of slots) {
+      const [ms, accent, midi] = grid[i];
+      const timeSec = ms / 1000;
+      if (timeSec > lastPlayable) break;
 
-  // Give player 1.35s lead-in so first note approaches smoothly from the horizon!
-  let tCursor = bestPhase;
-  while (tCursor < 1.35) tCursor += beatSec;
+      // A rising/falling melody moves right/left. Avoid forcing a rapid repeat on one finger.
+      const direction = previousPitch && midi ? Math.sign(midi - previousPitch) : 0;
+      let target = direction ? Math.max(0, Math.min(2, previousLane + direction))
+        : (previousLane + (i % 4 === 0 ? 1 : 2)) % 3;
+      // The five encores introduce sweeps, stereo call/response, anchored sustains,
+      // high-note flicks and finally a second three-key downbeat in the same phrase.
+      if (stageNo === 21) target = [0, 1, 2, 1][i % 4];
+      if (stageNo === 22) target = i % 2 ? 2 : 0;
+      if (stageNo === 23 && i === hold) target = phraseNo % 2 ? 0 : 2;
+      const free = lanes.filter(lane => freeAfter[lane] < timeSec);
+      const cost = (lane: number) => Math.abs(lane - target) + (previousLane === lane ? 1.5 : 0);
+      free.sort((a, b) => cost(a) - cost(b));
+      if (free.length === 0) continue;
 
-  let beatIndex = 0;
-  while (tCursor < buffer.duration - 0.85) {
-    const isFirstStageLesson = stageNo === 1 && beatIndex < 6;
-    const fi = Math.min(numFrames - 2, Math.max(2, Math.round(tCursor / frameDur)));
-    const isDrop = rmsArr[fi] > meanRms * 1.22;
-    const isStrongKick = kickOnset[fi] > 0 && lowE[fi] > lowE[Math.max(0, fi - 2)] * 1.15;
-    const isSustained = midE[fi] > lowE[fi] * 0.5 && rmsArr[fi] > meanRms * 0.78;
-    const isHighAccent = hiE[fi] > lowE[fi] * 0.85;
-
-    // Pick available lanes (not currently inside a HOLD note)
-    const freeLanes: Array<0 | 1 | 2> = [];
-    for (const l of [0, 1, 2] as const) {
-      if (tCursor >= laneBusyUntil[l] + 0.14) freeLanes.push(l);
-    }
-
-    if (freeLanes.length > 0) {
-      // Truly gentle EASY onboarding (ST.01~ST.02: 100% single notes!) -> progressive chords ST.03~ST.20
-      let chordSize = 1;
-      const twoChordEvery =
-        stageNo >= 16 ? 3 : stageNo >= 11 ? 4 : stageNo >= 6 ? 5 : stageNo === 5 ? 8 : stageNo === 4 ? 10 : stageNo === 3 ? 14 : 9999;
-      if (isFirstStageLesson || stageNo <= 2) {
-        chordSize = 1;
-      } else if (stageNo >= 15 && isDrop && beatIndex % 8 === 0 && freeLanes.length === 3) {
-        chordSize = 3; // 3-finger simultaneous power chord on LV.15~20!
-      } else if (beatIndex > 4 && beatIndex % twoChordEvery === 0 && freeLanes.length >= 2) {
-        chordSize = 2; // 2-button simultaneous chord!
+      const triple = stageNo >= 15 && (i === chords[0] || (stageNo === 25 && i === chords[1])) && accent >= 75;
+      const chosen = free.slice(0, triple ? 3 : chords.includes(i) ? 2 : 1);
+      const tail = grid[i + sustain]?.[0] / 1000;
+      let kind: SekaiNoteKind = 'TAP';
+      if (i === hold) {
+        kind = 'HOLD';
+      } else if (flicks.includes(i)) {
+        kind = 'FLICK';
+      } else if (i % 8 === 0 && accent >= 75 && stageNo >= 3) {
+        kind = 'CRITICAL';
       }
-
-      // Choose lanes cleanly
-      const chosen: Array<0 | 1 | 2> = [];
-      if (isFirstStageLesson) {
-        const opening: readonly (0 | 1 | 2)[] = [0, 1, 2, 1, 0, 1];
-        chosen.push(opening[beatIndex]);
-      } else if (chordSize === 3) {
-        chosen.push(0, 1, 2);
-      } else if (chordSize === 2) {
-        // Classic 2-finger outer (0+2) or adjacent (0+1 / 1+2)
-        const pair: Array<0 | 1 | 2> =
-          beatIndex % 3 === 0 ? [0, 2] : beatIndex % 3 === 1 ? [0, 1] : [1, 2];
-        for (const l of pair) if (freeLanes.includes(l)) chosen.push(l);
-        if (chosen.length === 0) chosen.push(freeLanes[0]);
-      } else if (stageNo === 1) {
-        // Short, readable motifs keep the opening track consistent across audio devices.
-        const motifs: readonly (readonly (0 | 1 | 2)[])[] = [[0, 1, 2, 1], [2, 1, 0, 1], [0, 1, 0, 1, 2, 1]];
-        const motif = motifs[Math.floor((beatIndex - 6) / 8) % motifs.length];
-        const want = motif[(beatIndex - 6) % motif.length];
-        chosen.push(freeLanes.includes(want) ? want : freeLanes[0]);
-      } else {
-        // Ergonomic Index-Middle-Ring (검지·중지·약지) rolling patterns & melody tracking!
-        // Avoid tiring Ring-finger (lane 2) consecutive jackhammers; favor smooth 0->1->2 / 2->1->0 trills.
-        const tot = lowE[fi] + midE[fi] + hiE[fi] + 1e-8;
-        const bright = (midE[fi] * 0.5 + hiE[fi] * 1.6) / tot;
-        let want: 0 | 1 | 2 = bright < 0.34 ? 0 : bright > 0.62 ? 2 : 1;
-        if (want === 2 && prevLane === 2) {
-          want = 1; // prevent ring-finger jackhammer fatigue
-        } else if (want === prevLane && rnd() > 0.35) {
-          want = prevLane === 0 ? 1 : prevLane === 2 ? 1 : rnd() > 0.5 ? 0 : 2;
-        }
-        chosen.push(freeLanes.includes(want) ? want : freeLanes[0]);
-      }
-
+      const endTimeSec = kind === 'HOLD' ? tail : timeSec;
+      const holdTicksSec = kind === 'HOLD'
+        ? grid.slice(i + 1, i + sustain).filter(row => row[1] >= 20).map(row => row[0] / 1000)
+        : undefined;
       for (const lane of chosen) {
-        let kind: SekaiNoteKind = 'TAP';
-        let endTimeSec = tCursor;
-
-        if (!isFirstStageLesson && chordSize === 1 && isSustained && beatIndex % 7 === 3 && tCursor + beatSec * 2.2 < buffer.duration - 0.8) {
-          kind = 'HOLD';
-          endTimeSec = tCursor + beatSec * (difficulty === 'EASY' ? 1.5 : 2.0);
-          laneBusyUntil[lane] = endTimeSec;
-        } else if (
-          !isFirstStageLesson && difficulty !== 'EASY' &&
-          (isHighAccent || beatIndex % 6 === 5) &&
-          beatIndex % 5 === 0
-        ) {
-          kind = 'FLICK';
-        } else if (isDrop && (isStrongKick || chordSize >= 2) && beatIndex % 4 === 0) {
-          kind = 'CRITICAL';
-        }
-
-        notes.push({
-          id: nextId++,
-          lane,
-          timeSec: tCursor,
-          endTimeSec,
-          kind,
-          chordCount: chosen.length,
-          hit: false,
-          missed: false,
-          holding: false,
-          holdCompleted: false,
-          lastTickSec: tCursor,
-        });
-        prevLane = lane;
+        notes.push({ id: notes.length + 1, lane, kind, timeSec, endTimeSec, midi, holdTicksSec, chordCount: chosen.length,
+          hit: false, missed: false, holding: false, holdCompleted: false, lastTickSec: timeSec });
+        freeAfter[lane] = endTimeSec + rate * (kind === 'HOLD' ? .12 : .085);
       }
+      previousLane = chosen[0];
+      if (midi) previousPitch = midi;
     }
-
-    beatIndex++;
-    // Smooth 20-stage progressive density:
-    // ST.01 (truly super-easy: 2.0 beats) -> ST.02 (1.5 avg) -> ST.03 (1.25 avg) -> ST.04~05 (1.0) -> ST.06~20 (half-beats)
-    let stepBeats = 1.0;
-    if (stageNo === 1) {
-      stepBeats = 2.0; // Super relaxed half-time groove for true beginner Stage 1!
-    } else if (stageNo === 2) {
-      stepBeats = beatIndex % 2 === 0 ? 2.0 : 1.0; // Gentle step-up on Stage 2
-    } else if (stageNo === 3) {
-      stepBeats = beatIndex % 4 === 0 ? 2.0 : 1.0; // Comfortable breathing room on Stage 3
-    } else {
-      const useHalfBeat =
-        (stageNo >= 16 && (isDrop || beatIndex % 3 !== 0)) ||
-        (stageNo >= 11 && isDrop && beatIndex % 2 === 0) ||
-        (stageNo >= 6 && isDrop && beatIndex % 4 === 0);
-      stepBeats = useHalfBeat ? 0.5 : 1.0;
-    }
-    tCursor += beatSec * stepBeats;
   }
-
-  // Keep Stage 1 pure, ultra-easy, and relaxed (no surprise 8th-note offbeat doubles)
   return notes;
+}
+
+/** The integer part identifies the last audible beat. Fractional progress also follows tempo changes. */
+export function beatAt(grid: BeatGrid, songSec: number): number {
+  const time = songSec * 1000;
+  let lo = 0;
+  let hi = Math.floor((grid.length - 1) / 2);
+  if (hi < 1) return 0;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (grid[mid * 2][0] <= time) lo = mid;
+    else hi = mid;
+  }
+  const t0 = grid[lo * 2][0];
+  return lo + (time - t0) / Math.max(1, grid[(lo + 1) * 2][0] - t0);
 }

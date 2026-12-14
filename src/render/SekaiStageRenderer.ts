@@ -1,5 +1,11 @@
+import { stageDecorFor, type RailEqId } from '../config/gameConfig';
+import { steadyGrid, type BeatGrid } from '../gameplay/SekaiChart';
+import { drawRailEq, drawEqImpact, RailTimeline, RELEASE_DEPTH } from './StageRig';
+import { BeamShow, drawPillar, drawSideLights } from './LightPillars';
+import { ConcertStage } from './ConcertStage';
 import type { BeamShapeId, HitEffectId, NoteSkinId, StageDecorId } from '../config/gameConfig';
 import type { SekaiJudgeGrade, SekaiNote } from '../gameplay/SekaiChart';
+import { StageCelebration, drawCelebration, drawWingHit } from './StageCelebration';
 
 interface HitBurst {
   lane: 0 | 1 | 2;
@@ -33,6 +39,13 @@ interface SonicRing {
 
 export interface SekaiRenderState {
   songTimeSec: number;
+  beat: number;
+  musicLevel: number;
+  grid?: BeatGrid;
+  bpm?: number;
+  spectrum?: Float32Array;
+  railEq?: RailEqId;
+  playbackRate: number;
   notes: readonly SekaiNote[];
   heldLanes: readonly [boolean, boolean, boolean];
   noteSpeed: number; // 6.0 ~ 12.0 (default 9.5)
@@ -45,7 +58,7 @@ export interface SekaiRenderState {
   hitEffect: HitEffectId;
   beamShape: BeamShapeId;
   lifeRatio: number; // 0..1 (for low-life crimson tension vignette)
-  stageNo: number; // 1..20 for distinct stage-tier concert atmospheres
+  stageNo: number; // 1–20 tour, 21–25 hardcore
   accentHex: number;
   secondaryHex: number;
   equippedDecors: readonly StageDecorId[];
@@ -70,16 +83,23 @@ export class SekaiStageRenderer {
   private readonly eqPeaks: number[] = Array(12).fill(0);
   private readonly laneFlash = [0, 0, 0];
   private beatPulse = 0;
+  private meter = 0;
   private stageFlash = 0;
-  private stageFlashLabel = '';
   private stageFlashColor = '#fde047';
   private lastComboMilestone = 0;
   private prevFeverActive = false;
   private cachedBgNormal: CanvasGradient | null = null;
   private cachedBgFever: CanvasGradient | null = null;
   private cachedLaneGrads: [CanvasGradient | null, CanvasGradient | null, CanvasGradient | null] = [null, null, null];
-  private stageBgImg: HTMLImageElement | null = null;
-  private stageBgReady = false;
+  private readonly stage = new ConcertStage();
+  private railNotes?: readonly SekaiNote[];
+  private rails?: RailTimeline;
+  private railRate = 0;
+  private railSpeed = 0;
+  private readonly spectrum = new Float32Array(8);
+  private readonly beamShow = new BeamShow();
+  private readonly celebration = new StageCelebration();
+  private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   private wooferCabSprite: HTMLCanvasElement | null = null;
   private wooferCabW = 58;
   private wooferCabH = 186;
@@ -88,12 +108,6 @@ export class SekaiStageRenderer {
     const c = canvas.getContext('2d', { alpha: false, desynchronized: true });
     if (!c) throw new Error('2D Canvas not supported');
     this.ctx = c;
-    const img = new Image();
-    img.onload = () => {
-      this.stageBgReady = img.naturalWidth > 0 && img.naturalHeight > 0;
-    };
-    img.src = './art/pulse-stage-lobby-v1.png';
-    this.stageBgImg = img;
     this.resize();
   }
 
@@ -101,7 +115,7 @@ export class SekaiStageRenderer {
     const parent = this.canvas.parentElement;
     this.width = parent ? parent.clientWidth : window.innerWidth;
     this.height = parent ? parent.clientHeight : window.innerHeight;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -134,6 +148,7 @@ export class SekaiStageRenderer {
       this.cachedLaneGrads[i] = lg;
     }
 
+    this.stage.resize(this.width, this.height, this.dpr);
     this.bakeWooferCabinetSprite();
   }
 
@@ -297,8 +312,11 @@ export class SekaiStageRenderer {
               : grade === 'GREAT'
                 ? '#c084fc'
                 : '#34d399';
-    this.laneFlash[lane] = 1.0;
-    this.beatPulse = Math.min(1, this.beatPulse + (grade === 'PERFECT' ? 0.55 : 0.25));
+    const success = grade !== 'BAD' && grade !== 'MISS';
+    this.beamShow.hit(lane, grade, scoreDelta);
+    this.celebration.hit(grade, scoreDelta);
+    this.laneFlash[lane] = success ? (grade === 'PERFECT' ? 1 : .64) : 0;
+    if (success) this.beatPulse = Math.min(1, this.beatPulse + (grade === 'PERFECT' ? .94 : .48));
     this.bursts.push({
       lane,
       color,
@@ -310,7 +328,7 @@ export class SekaiStageRenderer {
     });
 
     // Spawn side pyro sparks (only rendered if spark_fountains decor is equipped)
-    if (grade === 'PERFECT' || isCritical) {
+    if (success && (grade === 'PERFECT' || isCritical)) {
       const yBase = this.height * 0.81;
       for (const sx of [this.width * 0.08, this.width * 0.92]) {
         for (let k = 0; k < (isCritical ? 5 : 2); k++) {
@@ -352,13 +370,12 @@ export class SekaiStageRenderer {
     const h = this.height;
     const yHorizon = h * 0.365;
     const yJudge = h * 0.805;
-    const halfTop = w * 0.135;
+    const halfTop = w * .185;
     const halfJudge = w * 0.465;
 
-    // Authentic 3D perspective curve (smooth acceleration toward judgment line)
-    const persp = 1 / (1 + Math.max(-0.24, depth) * 2.45);
-    const perspAtHorizon = 1 / (1 + 2.45);
-    const norm = (persp - perspAtHorizon) / (1 - perspAtHorizon); // 1 at judge, 0 at horizon
+    // Moderate the near-camera acceleration. Depth zero always lands on the fixed line.
+    const z = Math.max(-.24, depth);
+    const norm = (1 - z) / (1 + z * .65);
 
     const y = yHorizon + (yJudge - yHorizon) * norm;
     const halfW = halfTop + (halfJudge - halfTop) * norm;
@@ -379,17 +396,48 @@ export class SekaiStageRenderer {
     const ctx = this.ctx;
     const w = this.width;
     const h = this.height;
-    const nowSec = performance.now() * 0.001;
-    const approachSec = Math.max(0.45, Math.min(1.25, 6.8 / Math.max(5.5, st.noteSpeed)));
+    if (st.isLobby) {
+      this.spectrum.fill(0);
+      this.railNotes = undefined;
+      this.rails = undefined;
+      this.beamShow.reset();
+      this.celebration.reset();
+      this.bursts.length = this.sonicRings.length = this.sparks.length = 0;
+      this.laneFlash.fill(0);
+      this.meter = this.beatPulse = this.stageFlash = this.lastComboMilestone = 0;
+      this.prevFeverActive = false;
+      ctx.fillStyle = this.cachedBgNormal || '#040814';
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    const nowSec = this.reduced.matches ? 0 : st.songTimeSec;
+    const barPhase = this.reduced.matches ? 0 : st.beat * Math.PI / 2;
+    const scrollPhase = st.beat - Math.floor(st.beat);
+    const pulse = this.reduced.matches ? 0 : Math.exp(-scrollPhase * 6);
+    this.meter = this.reduced.matches ? .35 : Math.max(st.musicLevel, this.meter - dtSec * 3.4);
+    // Keep time to read the note independent of the recording's playback rate.
+    if (!this.rails || this.railNotes !== st.notes || this.railRate !== st.playbackRate || this.railSpeed !== st.noteSpeed) {
+      this.railNotes = st.notes;
+      this.railRate = st.playbackRate;
+      this.railSpeed = st.noteSpeed;
+      const bpm = st.bpm ?? 120;
+      const ticks = st.grid && st.grid.length>1 ? st.grid : steadyGrid(bpm, (st.notes.at(-1)?.endTimeSec ?? 1)+5);
+      this.rails = new RailTimeline(ticks,st.notes,st.stageNo,st.noteSpeed,st.playbackRate,bpm);
+    }
+    const timeline = this.rails;
+    timeline.setTime(st.songTimeSec);
+    const railEq = st.railEq ?? 'eq_neon';
+    for (let i=0;i<8;i++) {
+      const input = st.spectrum?.[i] ?? this.meter;
+      this.spectrum[i] = Math.max(input, this.spectrum[i]-dtSec*3.6);
+    }
     const nextLanes: [boolean, boolean, boolean] = [false, false, false];
     let nextTime = -1;
-    if (!st.isLobby) {
-      for (const note of st.notes) {
-        if (note.hit || note.missed || note.timeSec < st.songTimeSec - 0.155) continue;
-        if (nextTime < 0) nextTime = note.timeSec;
-        if (Math.abs(note.timeSec - nextTime) >= 0.002) break;
-        nextLanes[note.lane] = true;
-      }
+    for (const note of st.notes) {
+      if (note.hit || note.missed || note.timeSec < st.songTimeSec - 0.155 * st.playbackRate) continue;
+      if (nextTime < 0) nextTime = note.timeSec;
+      if (Math.abs(note.timeSec - nextTime) >= 0.002) break;
+      nextLanes[note.lane] = true;
     }
 
     this.beatPulse = Math.max(0, this.beatPulse - dtSec * 3.8);
@@ -399,13 +447,12 @@ export class SekaiStageRenderer {
     }
 
     // Track OVERDRIVE 2X activation & Combo Milestones (50 / 100 / 200 / 300+) for dramatic stage flash!
-    if (st.isLobby || st.combo === 0) {
+    if (st.combo === 0) {
       this.lastComboMilestone = 0;
       this.prevFeverActive = false;
     } else {
       if (st.feverActive && !this.prevFeverActive) {
         this.stageFlash = 1.0;
-        this.stageFlashLabel = '⚡ OVERDRIVE 2X!';
         this.stageFlashColor = '#fde047';
       }
       this.prevFeverActive = st.feverActive;
@@ -414,114 +461,19 @@ export class SekaiStageRenderer {
       if (milestone >= 50 && milestone > this.lastComboMilestone) {
         this.lastComboMilestone = milestone;
         this.stageFlash = 0.92;
-        this.stageFlashLabel = st.isAP ? `🌈 ${milestone} AP COMBO!` : `🔥 ${milestone} COMBO!`;
         this.stageFlashColor = st.isAP ? '#fde047' : '#f472b6';
       }
     }
 
-    // 1. Live Concert Arena Stage Backdrop (matches pulse-stage-lobby-v1.png!)
+    // The physical stage and the optional player-owned decors share one audio timeline.
     const accentCss = hexToCss(st.themeColorHex || st.accentHex);
     const secCss = hexToCss(st.secondaryHex);
     ctx.fillStyle = (st.feverActive ? this.cachedBgFever : this.cachedBgNormal) || '#040814';
     ctx.fillRect(0, 0, w, h);
 
-    if (this.stageBgReady && this.stageBgImg) {
-      const iw = this.stageBgImg.naturalWidth;
-      const ih = this.stageBgImg.naturalHeight;
-      // Crop the upper concert arena + curved truss + LED silk wave + band stage (above the static runway notes)
-      const srcY = ih * 0.155;
-      const srcH = ih * 0.405;
-      const destH = h * 0.395;
-      ctx.drawImage(this.stageBgImg, 0, srcY, iw, srcH, 0, 0, w, destH);
-
-      // Stage-Tier Vibrant Concert Atmosphere Wash (4 distinct joyful moods across ST.01~20!)
-      const tier = st.stageNo >= 16 ? 3 : st.stageNo >= 11 ? 2 : st.stageNo >= 6 ? 1 : 0;
-      const tierPalette: readonly [string, string, readonly string[]][] = [
-        ['rgba(45, 212, 191, 0.24)', 'rgba(244, 114, 182, 0.22)', ['#2dd4bf', '#f472b6', '#fde047', '#38bdf8']], // ST.01~05: Sunset Festival
-        ['rgba(56, 189, 248, 0.24)', 'rgba(139, 92, 246, 0.24)', ['#38bdf8', '#a78bfa', '#67e8f9', '#f472b6']], // ST.06~10: Electric Club
-        ['rgba(236, 72, 153, 0.26)', 'rgba(34, 211, 238, 0.22)', ['#f472b6', '#22d3ee', '#c084fc', '#fde047']], // ST.11~15: Cyber Overdrive
-        ['rgba(245, 158, 11, 0.28)', 'rgba(225, 29, 72, 0.24)', ['#fde047', '#fb7185', '#f97316', '#ffffff']], // ST.16~20: Golden Boss Stadium
-      ];
-      const [colA, colB, bokehCols] = tierPalette[tier];
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const sg = ctx.createRadialGradient(w * 0.5, destH * 0.58, 10, w * 0.5, destH * 0.58, w * 0.68);
-      sg.addColorStop(0, st.feverActive ? 'rgba(250, 204, 21, 0.34)' : colA);
-      sg.addColorStop(0.55, colB);
-      sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.globalAlpha = Math.min(1, 0.45 + this.beatPulse * 0.55);
-      ctx.fillStyle = sg;
-      ctx.fillRect(0, 0, w, destH * 1.18);
-
-      // Joyful floating festival bokeh orbs & sparkling motes drifting upward in the concert sky!
-      const moteCount = st.feverActive ? 18 : 12;
-      for (let m = 0; m < moteCount; m++) {
-        const speed = 0.08 + (m % 4) * 0.035 + (st.feverActive ? 0.06 : 0);
-        const prog = (nowSec * speed + m * 0.29) % 1;
-        const mx = w * (0.06 + ((m * 0.6180339) % 0.88)) + Math.sin(nowSec * 1.8 + m) * 14;
-        const my = destH * (1.02 - prog * 0.96);
-        const mr = (2.4 + (m % 3) * 1.8) * (1 + this.beatPulse * 0.35);
-        ctx.fillStyle = bokehCols[m % bokehCols.length];
-        ctx.globalAlpha = Math.sin(prog * Math.PI) * (0.34 + this.beatPulse * 0.28);
-        ctx.beginPath();
-        ctx.arc(mx, my, mr, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // Smooth vignette blend from stage riser into glossy arena floor
-      const fadeGrad = ctx.createLinearGradient(0, destH * 0.76, 0, destH + h * 0.08);
-      fadeGrad.addColorStop(0, 'rgba(4, 8, 20, 0)');
-      fadeGrad.addColorStop(0.65, 'rgba(4, 8, 20, 0.78)');
-      fadeGrad.addColorStop(1, 'rgba(4, 8, 20, 0.96)');
-      ctx.fillStyle = fadeGrad;
-      ctx.fillRect(0, destH * 0.76, w, destH * 0.24 + h * 0.08);
-    }
-
-    // Side Concert Guardrails + Warm Amber Floor Footlights (exact flanking detail from reference art!)
-    {
-      ctx.save();
-      const footLights = [0.435, 0.505, 0.595];
-      for (const side of [-1, 1]) {
-        const xNear = side < 0 ? 0 : w;
-        const xFar = side < 0 ? w * 0.22 : w * 0.78;
-        // Perspective crowd barricade rail
-        ctx.strokeStyle = 'rgba(100, 116, 139, 0.26)';
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(xFar, h * 0.39);
-        ctx.lineTo(xNear, h * 0.51);
-        ctx.moveTo(xFar, h * 0.435);
-        ctx.lineTo(xNear, h * 0.63);
-        ctx.stroke();
-
-        // Warm amber stage footlights + glossy floor reflections
-        for (let k = 0; k < footLights.length; k++) {
-          const fy = h * footLights[k];
-          const t = k / (footLights.length - 1);
-          const fx = side < 0 ? w * (0.16 - t * 0.13) : w * (0.84 + t * 0.13);
-          const fw = 9 + t * 8;
-          const fh = 4 + t * 3.5;
-
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy + 10, fw * 2.4);
-          fg.addColorStop(0, 'rgba(254, 240, 138, 0.65)');
-          fg.addColorStop(0.4, 'rgba(251, 146, 60, 0.28)');
-          fg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          ctx.fillStyle = fg;
-          ctx.fillRect(fx - fw * 2.4, fy - fw, fw * 4.8, fw * 3.2);
-          ctx.restore();
-
-          ctx.fillStyle = '#fef3c7';
-          ctx.beginPath();
-          ctx.roundRect(fx - fw * 0.5, fy - fh * 0.5, fw, fh, 2);
-          ctx.fill();
-        }
-      }
-      ctx.restore();
-    }
+    const scenery = stageDecorFor(st.stageNo);
+    const set = scenery && st.equippedDecors.includes(scenery.id) ? scenery.id : undefined;
+    this.stage.draw(ctx, pulse, this.meter, this.beatPulse, st.feverActive, hexToCss(st.accentHex), secCss, st.stageNo > 20, set);
 
     // Optional Monetizable Stage Decors (only rendered if purchased & placed by the player!)
     const hasDecor = (id: StageDecorId) => st.equippedDecors.includes(id);
@@ -542,8 +494,8 @@ export class SekaiStageRenderer {
         ctx.stroke();
       }
 
-      const angleL = -0.34 + Math.sin(nowSec * 1.55) * 0.34;
-      const angleR = 0.34 - Math.sin(nowSec * 1.42 + 1.15) * 0.34;
+      const angleL = -0.34 + Math.sin(barPhase * .5) * 0.34;
+      const angleR = 0.34 - Math.sin(barPhase * .5 + 1.15) * 0.34;
       const drawMovingHead = (ox: number, ang: number, col: string) => {
         ctx.save();
         ctx.translate(ox, 10);
@@ -610,7 +562,7 @@ export class SekaiStageRenderer {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 4; i++) {
-        const sweep = Math.sin(nowSec * 2.3 + i * 0.85) * w * 0.44;
+        const sweep = Math.sin(barPhase + i * 0.85) * w * 0.44;
         const col = st.feverActive ? '#fde047' : i % 2 === 0 ? accentCss : secCss;
         for (const [ox, tx] of [
           [w * 0.08, w * 0.5 + sweep],
@@ -686,8 +638,7 @@ export class SekaiStageRenderer {
         ctx.stroke();
 
         // Animated pixel-matrix LED segments climbing upward from base
-        const rawWave = 0.35 + 0.65 * Math.abs(Math.sin(nowSec * 5.8 + side * 1.3));
-        const level = Math.min(1, rawWave * 0.68 + this.beatPulse * 0.55);
+        const level = Math.min(1, this.meter * .65 + pulse * .24 + this.beatPulse * .33);
         if (level > this.eqPeaks[side]) {
           this.eqPeaks[side] = level;
         } else {
@@ -728,7 +679,7 @@ export class SekaiStageRenderer {
       const cabW = this.wooferCabW;
       const cabH = this.wooferCabH;
       const cabY = h * 0.48;
-      const thump = 1 + this.beatPulse * 0.19;
+      const thump = 1 + pulse * .09 + this.beatPulse * .13;
       const ringCol = st.feverActive ? '#fde047' : accentCss;
       const capCol = st.feverActive ? '#f59e0b' : secCss;
 
@@ -782,7 +733,7 @@ export class SekaiStageRenderer {
         const vuW = cabW - vuPadX * 2;
         const vuSegs = 8;
         const vuStep = vuW / vuSegs;
-        const vuLevel = Math.min(1, 0.28 + Math.abs(Math.sin(nowSec * 9.5 + (isRight ? 0.6 : 0))) * 0.32 + this.beatPulse * 0.55);
+        const vuLevel = Math.min(1, this.meter * .74 + pulse * .16 + this.beatPulse * .32);
         const vuLit = Math.round(vuLevel * vuSegs);
         for (let v = 0; v < vuSegs; v++) {
           ctx.fillStyle =
@@ -996,7 +947,7 @@ export class SekaiStageRenderer {
           const bx = side === 0 ? 8 + t * (w * 0.13) : w - 8 - t * (w * 0.13);
           const baseY = h * (0.945 - (k % 2) * 0.045 - t * 0.03);
           const phase = k * 0.95 + side * 1.7;
-          const bounce = Math.abs(Math.sin(nowSec * 6.2 + phase)) * (3.5 + this.beatPulse * 5.5);
+          const bounce = Math.abs(Math.sin(barPhase * 2 + phase * .25)) * (3.5 + this.beatPulse * 5.5);
           const py = baseY - bounce;
           const headR = 6.2 - (k % 2) * 1.1;
 
@@ -1028,7 +979,7 @@ export class SekaiStageRenderer {
           ctx.stroke();
 
           // 2. Raised cheering arm + glowing neon concert penlight
-          const sway = Math.sin(nowSec * 6.8 + phase) * 0.44;
+          const sway = Math.sin(barPhase + phase) * 0.44;
           const col = stickCols[(k + side * 2) % stickCols.length];
           const len = 22 + this.beatPulse * 9;
           const armX = bx + (side === 0 ? headR * 0.9 : -headR * 0.9);
@@ -1084,10 +1035,37 @@ export class SekaiStageRenderer {
       ctx.restore();
     }
 
+    // Keep the milestone glow behind the notes. The central counter already shows the combo.
+    if (!st.isLobby && !this.reduced.matches && this.stageFlash > .02) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const fg = ctx.createRadialGradient(w * .5, h * .36, 12, w * .5, h * .36, w * .85);
+      fg.addColorStop(0, this.stageFlashColor);
+      fg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = this.stageFlash * .13;
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+
+    this.beamShow.step(st.combo, dtSec);
+    if (!this.reduced.matches && !st.isLobby) {
+      drawSideLights(ctx, w, h, this.beamShow.tier, this.beamShow.rig, hexToCss(st.accentHex), st.beat);
+    }
+    // Confine celebrations to the stage above the highway, behind the count and the grade.
+    const show = this.celebration.step(st.combo, dtSec);
+    if (show) {
+      ctx.save();
+      ctx.translate(w / 2, h * .247);
+      ctx.scale(w / 360, Math.min(w / 325, h / 735));
+      drawCelebration(ctx, st.hitEffect, show.level, show.progress, this.reduced.matches);
+      ctx.restore();
+    }
+
     // 2. 3D Perspective Glossy Reflective 3-Color Runway (Cyan / Magenta / Warm Gold)
     const pTop = this.projectDepth(1.0);
     const pJudge = this.projectDepth(0.0);
-    const pBot = this.projectDepth(-0.18);
+    const pBot = this.projectDepth(-0.24);
     const cx = w * 0.5;
 
     // Glossy dark wet-floor highway base
@@ -1097,7 +1075,7 @@ export class SekaiStageRenderer {
     ctx.lineTo(cx + pBot.halfW, pBot.y);
     ctx.lineTo(cx - pBot.halfW, pBot.y);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(4, 8, 20, 0.86)';
+    ctx.fillStyle = 'rgba(4, 8, 22, 0.74)';
     ctx.fill();
 
     // Per-lane glossy neon floor reflection washes (Cyan | Magenta | Gold)
@@ -1105,7 +1083,7 @@ export class SekaiStageRenderer {
     const laneHex: [string, string, string] = ['#22d3ee', '#f472b6', '#fbbf24'];
     for (let lane = 0 as 0 | 1 | 2; lane < 3; lane = (lane + 1) as 0 | 1 | 2) {
       const topSpan = this.laneSpanAt(1.0, lane);
-      const botSpan = this.laneSpanAt(-0.18, lane);
+      const botSpan = this.laneSpanAt(-0.24, lane);
       ctx.beginPath();
       ctx.moveTo(topSpan.x0, topSpan.y);
       ctx.lineTo(topSpan.x1, topSpan.y);
@@ -1120,7 +1098,8 @@ export class SekaiStageRenderer {
       // Touch-reactive lane press glow + Iconic Skyward Neon Light Pillar (광고 스타일 눌렀을 때 빛기둥 효과!)
       const held = !st.isLobby && st.heldLanes[lane];
       const flash = this.laneFlash[lane];
-      const strength = Math.max(held ? 0.34 : 0, flash * 0.55);
+      const energy = this.beamShow.energy(lane);
+      const strength = Math.max(held ? .34 : 0, flash * .55, energy * .58);
       if (strength > 0.01) {
         const rgb = laneRgba[lane];
         const pressGrad = ctx.createLinearGradient(0, pTop.y, 0, pBot.y);
@@ -1130,140 +1109,37 @@ export class SekaiStageRenderer {
         ctx.fillStyle = pressGrad;
         ctx.fill();
 
-        // Skyward Vertical Neon Light Pillar shooting straight up from the judgment line!
         const jSpan = this.laneSpanAt(0, lane);
-        const pillarH = h * (0.48 + strength * 0.42);
-        const pillarW = (jSpan.x1 - jSpan.x0) * (0.78 + strength * 0.22);
-        const coreW = pillarW * 0.34;
-        const pTopY = Math.max(0, jSpan.y - pillarH);
-
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-
-        // 1. Wide volumetric outer neon light pillar (base aura for all shapes)
-        const outerPillar = ctx.createLinearGradient(0, jSpan.y, 0, pTopY);
-        outerPillar.addColorStop(0, `rgba(${rgb}, ${(Math.min(0.85, strength * 1.1)).toFixed(3)})`);
-        outerPillar.addColorStop(0.38, `rgba(${rgb}, ${(strength * 0.44).toFixed(3)})`);
-        outerPillar.addColorStop(1, `rgba(${rgb}, 0)`);
-        ctx.fillStyle = outerPillar;
-        ctx.beginPath();
-        ctx.moveTo(jSpan.cx - pillarW * 0.5, jSpan.y + 6);
-        ctx.lineTo(jSpan.cx + pillarW * 0.5, jSpan.y + 6);
-        ctx.lineTo(jSpan.cx + pillarW * 0.32, pTopY);
-        ctx.lineTo(jSpan.cx - pillarW * 0.32, pTopY);
-        ctx.closePath();
-        ctx.fill();
-
-        // 2. Selectable Skyward Light-Pillar Shape Core (5 paid styles!)
-        if (st.beamShape === 'lightning_bolt') {
-          // 🌩️ Jagged crackling electric lightning bolt zig-zagging skyward
-          const segs = 11;
-          const drawBolt = (col: string, lw: number, jitterAmp: number, phaseOff: number) => {
-            ctx.strokeStyle = col;
-            ctx.lineWidth = lw;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            ctx.moveTo(jSpan.cx, jSpan.y);
-            for (let s = 1; s <= segs; s++) {
-              const frac = s / segs;
-              const by = jSpan.y - pillarH * frac;
-              const zig = Math.sin(nowSec * 38 + s * 2.7 + lane * 4.1 + phaseOff) * pillarW * jitterAmp * (1 - frac * 0.35);
-              ctx.lineTo(jSpan.cx + zig, by);
-            }
-            ctx.stroke();
-          };
-          drawBolt(`rgba(${rgb}, ${Math.min(1, strength * 1.4).toFixed(3)})`, 7.5, 0.32, 0);
-          drawBolt('#ffffff', 2.4, 0.32, 0);
-          drawBolt(`rgba(${rgb}, ${(strength * 0.85).toFixed(3)})`, 2.0, 0.46, 2.1);
-        } else if (st.beamShape === 'plasma_helix') {
-          // 🧬 Double-helix intertwined neon energy ribbons spiraling upward
-          const steps = 18;
-          for (const sign of [-1, 1]) {
-            ctx.strokeStyle = sign > 0 ? '#ffffff' : `rgba(${rgb}, ${Math.min(1, strength * 1.4).toFixed(3)})`;
-            ctx.lineWidth = sign > 0 ? 2.8 : 4.2;
-            ctx.beginPath();
-            for (let s = 0; s <= steps; s++) {
-              const frac = s / steps;
-              const by = jSpan.y - pillarH * frac;
-              const amp = pillarW * 0.34 * (1 - frac * 0.45);
-              const bx = jSpan.cx + Math.sin(frac * Math.PI * 5 - nowSec * 14 + lane) * amp * sign;
-              if (s === 0) ctx.moveTo(bx, by);
-              else ctx.lineTo(bx, by);
-            }
-            ctx.stroke();
-          }
-        } else if (st.beamShape === 'cyber_prism') {
-          // 🔷 Geometric stacked glowing diamond chevrons ascending rapidly up the shaft
-          const ringCount = 6;
-          for (let r = 0; r < ringCount; r++) {
-            const frac = ((r / ringCount) + (nowSec * 2.4) % 1) % 1;
-            const by = jSpan.y - pillarH * frac;
-            const rw = pillarW * (0.42 - frac * 0.22);
-            const rh = 11 * (1 - frac * 0.4);
-            ctx.globalAlpha = (1 - frac) * Math.min(1, strength * 1.5);
-            ctx.strokeStyle = r % 2 === 0 ? '#ffffff' : laneHex[lane];
-            ctx.lineWidth = 2.4;
-            ctx.beginPath();
-            ctx.moveTo(jSpan.cx, by - rh);
-            ctx.lineTo(jSpan.cx + rw, by);
-            ctx.lineTo(jSpan.cx, by + rh);
-            ctx.lineTo(jSpan.cx - rw, by);
-            ctx.closePath();
-            ctx.stroke();
-          }
-          ctx.globalAlpha = 1;
-        } else if (st.beamShape === 'aurora_flame') {
-          // 🔥 Undulating multi-hue aurora flame tongue roaring skyward + rising embers
-          const hue = Math.round((nowSec * 180 + lane * 115) % 360);
-          const auroraGrad = ctx.createLinearGradient(0, jSpan.y, 0, pTopY);
-          auroraGrad.addColorStop(0, '#ffffff');
-          auroraGrad.addColorStop(0.28, `hsl(${hue}, 95%, 64%)`);
-          auroraGrad.addColorStop(0.68, `hsl(${(hue + 75) % 360}, 92%, 58%)`);
-          auroraGrad.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = auroraGrad;
-          ctx.globalAlpha = Math.min(0.95, strength * 1.25);
-          ctx.beginPath();
-          ctx.moveTo(jSpan.cx - pillarW * 0.42, jSpan.y + 4);
-          for (let s = 1; s <= 10; s++) {
-            const frac = s / 10;
-            const sway = Math.sin(nowSec * 12 + frac * 6 + lane) * pillarW * 0.14;
-            ctx.lineTo(jSpan.cx - pillarW * (0.42 * (1 - frac * 0.72)) + sway, jSpan.y - pillarH * frac);
-          }
-          for (let s = 10; s >= 0; s--) {
-            const frac = s / 10;
-            const sway = Math.sin(nowSec * 12 + frac * 6 + lane + 0.9) * pillarW * 0.14;
-            ctx.lineTo(jSpan.cx + pillarW * (0.42 * (1 - frac * 0.72)) + sway, jSpan.y - pillarH * frac);
-          }
-          ctx.closePath();
-          ctx.fill();
-          ctx.globalAlpha = 1;
-        } else {
-          // ⚡ Classic white-hot luminous core shaft rising from the struck pad
-          const corePillar = ctx.createLinearGradient(0, jSpan.y, 0, pTopY + pillarH * 0.22);
-          corePillar.addColorStop(0, `rgba(255, 255, 255, ${(Math.min(0.95, strength * 1.35)).toFixed(3)})`);
-          corePillar.addColorStop(0.3, `rgba(${rgb}, ${(strength * 0.72).toFixed(3)})`);
-          corePillar.addColorStop(1, 'rgba(255, 255, 255, 0)');
-          ctx.fillStyle = corePillar;
-          ctx.beginPath();
-          ctx.moveTo(jSpan.cx - coreW * 0.5, jSpan.y + 4);
-          ctx.lineTo(jSpan.cx + coreW * 0.5, jSpan.y + 4);
-          ctx.lineTo(jSpan.cx + coreW * 0.16, pTopY + pillarH * 0.22);
-          ctx.lineTo(jSpan.cx - coreW * 0.16, pTopY + pillarH * 0.22);
-          ctx.closePath();
-          ctx.fill();
-        }
-
-        // 3. Intense radiant flare pool at the base of the light pillar
-        const baseFlare = ctx.createRadialGradient(jSpan.cx, jSpan.y, 2, jSpan.cx, jSpan.y, pillarW * 0.65);
-        baseFlare.addColorStop(0, `rgba(255, 255, 255, ${(Math.min(0.95, strength * 1.2)).toFixed(3)})`);
-        baseFlare.addColorStop(0.45, `rgba(${rgb}, ${(strength * 0.75).toFixed(3)})`);
-        baseFlare.addColorStop(1, `rgba(${rgb}, 0)`);
-        ctx.fillStyle = baseFlare;
-        ctx.fillRect(jSpan.cx - pillarW * 0.65, jSpan.y - pillarW * 0.4, pillarW * 1.3, pillarW * 0.75);
-
-        ctx.restore();
+        drawPillar(ctx, st.beamShape, lane, jSpan, jSpan.x1 - jSpan.x0, h, rgb, strength,
+          energy, this.beamShow.tier, nowSec, this.reduced.matches);
       }
+    }
+
+    // The press at the end of each stroke and the released box share a projection.
+    const length = pJudge.y-pTop.y;
+    const mouth = this.projectDepth(RELEASE_DEPTH);
+    drawRailEq(ctx,railEq,cx,pTop.y,pTop.halfW*2,mouth.y-pTop.y,this.spectrum,timeline.stroke,
+      st.beat,this.reduced.matches,mouth.halfW*2,timeline.launch);
+    if (!this.reduced.matches) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let lane=0;lane<3;lane++) {
+        const energy=this.beamShow.energy(lane);
+        if(energy<.02) continue;
+        const tail=Math.min(1,energy+.21);
+        const xAt=(d:number)=>pTop.halfW+(pJudge.halfW-pTop.halfW)*d;
+        const glow=ctx.createLinearGradient(0,pTop.y+length*energy,0,pTop.y+length*tail+.01);
+        glow.addColorStop(0,'#ffffff');
+        glow.addColorStop(.23,laneHex[lane]);glow.addColorStop(1,laneHex[lane]+'00');
+        ctx.lineWidth=Math.max(1, w*.006);ctx.strokeStyle=glow;
+        ctx.globalAlpha=Math.min(.84,energy*2.7);
+        for(const edge of [.06,.94]){
+          const pos=(lane+edge)*2/3-1;
+          ctx.beginPath();ctx.moveTo(cx+pos*xAt(energy),pTop.y+energy*length);
+          ctx.lineTo(cx+pos*xAt(tail),pTop.y+tail*length);ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
 
     // 4 Glowing Neon Perspective Lane Rails (Cyan | Magenta | Magenta | Gold)
@@ -1281,8 +1157,8 @@ export class SekaiStageRenderer {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = col;
-      ctx.globalAlpha = 0.42 + this.beatPulse * 0.22;
-      ctx.lineWidth = i === 1 || i === 2 ? 7 : 6;
+      ctx.globalAlpha = 0.17 + this.beatPulse * 0.14;
+      ctx.lineWidth = i === 1 || i === 2 ? 3.8 : 6;
       ctx.beginPath();
       ctx.moveTo(xTop, pTop.y);
       ctx.lineTo(xBot, pBot.y);
@@ -1291,7 +1167,7 @@ export class SekaiStageRenderer {
 
       // Crisp inner colored rail + white-hot core
       ctx.strokeStyle = col;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = i === 1 || i === 2 ? 1.35 : 2.25;
       ctx.beginPath();
       ctx.moveTo(xTop, pTop.y);
       ctx.lineTo(xBot, pBot.y);
@@ -1306,29 +1182,35 @@ export class SekaiStageRenderer {
     }
     ctx.restore();
 
-    // Subtle scrolling beat grid lines on the glossy runway
-    const scrollPhase = (st.isLobby ? nowSec * 1.4 : st.songTimeSec * 2.0) % 1;
-    for (let k = 0; k < 6; k++) {
-      const d = (k + (1 - scrollPhase)) / 6;
-      if (d < 0 || d > 1) continue;
-      const pg = this.projectDepth(d);
-      ctx.beginPath();
-      ctx.moveTo(cx - pg.halfW, pg.y);
-      ctx.lineTo(cx + pg.halfW, pg.y);
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.09)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+    // One edge tick crosses the strike line on each measured pulse.
+    for (let k = 1; k <= 4; k++) {
+      const pg = this.projectDepth((k - scrollPhase) / 4);
+      for (const side of [-1, 1]) {
+        const x = cx + pg.halfW * side;
+        ctx.strokeStyle = 'rgba(211,232,255,.48)';
+        ctx.lineWidth = 2 * pg.scale;
+        ctx.beginPath();
+        ctx.moveTo(x + side * 4, pg.y);
+        ctx.lineTo(x + side * (4 + 11 * pg.scale), pg.y);
+        ctx.stroke();
+      }
     }
 
     // 3. Color-Matched Glowing Judgment Line (Cyan / Magenta / Gold segments + crisp white core)
     ctx.save();
     for (let lane = 0 as 0 | 1 | 2; lane < 3; lane = (lane + 1) as 0 | 1 | 2) {
       const sp = this.laneSpanAt(0, lane);
-      const cue = !st.isLobby && nextLanes[lane] && nextTime - st.songTimeSec <= approachSec;
+      const cue = nextLanes[lane] && timeline.depth(nextTime) <= 1;
+      const arrival = cue ? 1 - Math.max(0, timeline.depth(nextTime)) : 0;
+      this.stage.drawPad(ctx, sp.cx, sp.y, sp.x1 - sp.x0, laneRgba[lane], arrival,
+        this.laneFlash[lane], st.heldLanes[lane]);
+      if (!this.reduced.matches) {
+        drawEqImpact(ctx,railEq,sp.cx,sp.y,sp.x1-sp.x0,this.beamShow.energy(lane),lane);
+      }
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = `rgba(${laneRgba[lane]}, ${cue || st.heldLanes[lane] ? 0.52 : 0.34})`;
-      ctx.fillRect(sp.x0, sp.y - 6, sp.x1 - sp.x0, 12);
+      ctx.fillStyle = `rgba(${laneRgba[lane]}, ${cue || st.heldLanes[lane] ? .38 + pulse * .14 : .16})`;
+      ctx.fillRect(sp.x0, sp.y - 4, sp.x1 - sp.x0, 8);
       ctx.restore();
       ctx.fillStyle = laneHex[lane];
       ctx.fillRect(sp.x0, sp.y - 2.2, sp.x1 - sp.x0, 4.4);
@@ -1337,43 +1219,46 @@ export class SekaiStageRenderer {
     ctx.fillRect(cx - pJudge.halfW, pJudge.y - 1.1, pJudge.halfW * 2, 2.2);
     ctx.restore();
 
-    // 4. Big Crisp SEKAI-Style Center COMBO Counter (positioned cleanly over upper runway below band stage!)
-    if (!st.isLobby && st.combo >= 2) {
+    // Keep the count and judgment on the stage screen, clear of the note path.
+    const counting = st.songTimeSec < (st.notes[0]?.timeSec ?? 0) && st.beat >= 0;
+    if (st.combo >= 2 || counting) {
       ctx.save();
-      ctx.translate(cx, h * 0.465);
-      const pulseScale = 1 + this.beatPulse * 0.1;
-      ctx.scale(pulseScale, pulseScale);
+      ctx.translate(cx, h * .252);
+      const scale = Math.min(w / 375, h / 710, 1.25) * (1 + (this.reduced.matches ? 0 : this.beatPulse * .08));
+      ctx.scale(scale, scale);
       ctx.textAlign = 'center';
-      ctx.fillStyle = st.isAP
-        ? '#fde047'
-        : st.isFC
-          ? '#f472b6'
-          : st.feverActive
-            ? 'rgba(250, 204, 21, 0.92)'
-            : 'rgba(224, 242, 254, 0.92)';
-      ctx.font = '900 44px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText(String(st.combo), 0, 0);
-      ctx.fillStyle = st.isAP ? '#fde047' : st.isFC ? '#f472b6' : 'rgba(148, 163, 184, 0.88)';
-      ctx.font = '800 11px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText(st.isAP ? '★ AP COMBO' : st.isFC ? '✦ FC COMBO' : 'COMBO', 0, 16);
+      ctx.shadowColor = '#130519';
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = st.isAP ? '#fff1a9' : st.isFC ? '#ffe0ed' : '#f4f8ff';
+      ctx.font = '900 38px system-ui, sans-serif';
+      ctx.fillText(String(counting ? 1 + Math.floor(st.beat) % 4 : st.combo), 0, 0, 61);
+      ctx.fillStyle = '#fff';
+      ctx.font = '800 10px system-ui, sans-serif';
+      ctx.fillText(counting ? 'COUNT IN' : st.isAP ? 'AP COMBO' : st.isFC ? 'FC COMBO' : 'COMBO', 0, 15);
       ctx.restore();
     }
 
     // 5. Render Notes (Approach window based on Note Speed: 6.0 ~ 12.0)
     if (!st.isLobby && st.notes.length > 0) {
-      // approachSec: at speed 9.5 -> ~0.72s visible flight time; speed 6.0 -> 1.15s; speed 12.0 -> 0.52s
+      // A note can still be judged after crossing the line. Keep the head and connector
+      // visible throughout that same 155 ms window, including at the fastest scroll speed.
+      const depthAt = (sec: number) => {
+        const depth = timeline.depth(sec);
+        return depth > 1 || depth < 0 ? depth : depth * RELEASE_DEPTH;
+      };
 
       // Pass A: Emerald Translucent HOLD Ribbons
       for (const n of st.notes) {
         if (n.kind !== 'HOLD' || n.missed || n.holdCompleted) continue;
         const tStart = n.holding ? Math.max(n.timeSec, st.songTimeSec) : n.timeSec;
         const tEnd = n.endTimeSec;
-        const dStart = (tStart - st.songTimeSec) / approachSec;
-        const dEnd = (tEnd - st.songTimeSec) / approachSec;
-        if (dEnd < -0.1 || dStart > 1.05) continue;
+        const dStart = depthAt(tStart);
+        const dEnd = depthAt(tEnd);
+        if (dEnd < -0.1 || dStart > 1.0) continue;
 
-        const cStart = Math.max(-0.08, Math.min(1.0, dStart));
-        const cEnd = Math.max(-0.08, Math.min(1.0, dEnd));
+        const cStart = Math.max(-0.15, Math.min(1.0, dStart));
+        const cEnd = Math.max(-0.08, Math.min(RELEASE_DEPTH, dEnd));
         const sA = this.laneSpanAt(cStart, n.lane);
         const sB = this.laneSpanAt(cEnd, n.lane);
         const padA = (sA.x1 - sA.x0) * 0.14;
@@ -1402,8 +1287,8 @@ export class SekaiStageRenderer {
       for (let i = 0; i < st.notes.length - 1; i++) {
         const a = st.notes[i];
         if (a.hit || a.missed || a.chordCount < 2) continue;
-        const d = (a.timeSec - st.songTimeSec) / approachSec;
-        if (d < -0.1) continue;
+        const d = depthAt(a.timeSec);
+        if (d < -0.15) continue;
         if (d > 1.0) break;
 
         let minLane = a.lane;
@@ -1439,8 +1324,9 @@ export class SekaiStageRenderer {
       ];
       for (const n of st.notes) {
         if (n.hit || n.missed) continue;
-        const d = (n.timeSec - st.songTimeSec) / approachSec;
-        if (d < -0.12 || d > 1.0) continue;
+        const d = depthAt(n.timeSec);
+        if (d < -0.15) continue;
+        if (d > 1.0) break;
         const sp = this.laneSpanAt(d, n.lane);
         const isNext = Math.abs(n.timeSec - nextTime) < 0.002;
         if (n.kind === 'CRITICAL') {
@@ -1456,7 +1342,7 @@ export class SekaiStageRenderer {
       }
     }
 
-    // 6. Crisp Hit Bursts right on the Judgment Line (4 customizable Hit Effect Skins!)
+    // 6. Hit effects at the actual contact point. A shield or miss gets only the simple ring.
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i];
       b.life -= dtSec;
@@ -1472,7 +1358,10 @@ export class SekaiStageRenderer {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = alpha * 0.92;
 
-      if (st.hitEffect === 'diamond_shard') {
+      const effect = b.scoreText && !this.reduced.matches ? st.hitEffect : 'neon_ring';
+      if (effect === 'stellar_wings') {
+        drawWingHit(ctx, sp.cx, sp.y, sp.x1 - sp.x0, p);
+      } else if (effect === 'diamond_shard') {
         // 💎 8-way faceted diamond crystal shard burst
         ctx.strokeStyle = b.color;
         ctx.lineWidth = b.isCritical ? 3.5 : 2.5;
@@ -1494,7 +1383,7 @@ export class SekaiStageRenderer {
           ctx.closePath();
           ctx.fill();
         }
-      } else if (st.hitEffect === 'gold_fireworks') {
+      } else if (effect === 'gold_fireworks') {
         // 🔥 Concert gold fireworks sparks + twin golden shockwave
         ctx.strokeStyle = '#fde047';
         ctx.lineWidth = 3.5;
@@ -1516,7 +1405,7 @@ export class SekaiStageRenderer {
           ctx.arc(sx, sy, Math.max(1.5, 3.6 * alpha), 0, Math.PI * 2);
           ctx.fill();
         }
-      } else if (st.hitEffect === 'holo_shockwave') {
+      } else if (effect === 'holo_shockwave') {
         // 🌈 Prismatic hologram double-ring + 4-point star cross lens-flare
         const hue = Math.round((nowSec * 220 + b.lane * 110 + p * 140) % 360);
         const holoCol = `hsl(${hue}, 96%, 66%)`;
@@ -1558,6 +1447,9 @@ export class SekaiStageRenderer {
         ctx.stroke();
       }
 
+      if (b.scoreText) {
+        this.stage.drawImpact(ctx, sp.cx, sp.y, (sp.x1 - sp.x0) * .48, p, b.color, b.isCritical);
+      }
       // Floating crisp +SCORE popup rising cleanly from the struck lane!
       ctx.globalCompositeOperation = 'source-over';
       if (b.scoreText) {
@@ -1566,26 +1458,6 @@ export class SekaiStageRenderer {
         ctx.fillStyle = b.color;
         ctx.fillText(b.scoreText, sp.cx, sp.y - 18 - p * 36);
       }
-      ctx.restore();
-    }
-
-    // 7. Combo Milestone / OVERDRIVE 2X Full-Stage Celebration Flash
-    if (!st.isLobby && this.stageFlash > 0.02) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const fg = ctx.createRadialGradient(cx, h * 0.36, 12, cx, h * 0.36, w * 0.85);
-      fg.addColorStop(0, this.stageFlashColor);
-      fg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.globalAlpha = this.stageFlash * 0.36;
-      ctx.fillStyle = fg;
-      ctx.fillRect(0, 0, w, h);
-
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = Math.min(1, this.stageFlash * 1.4);
-      ctx.textAlign = 'center';
-      ctx.font = '900 18px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(this.stageFlashLabel, cx, h * 0.25 - (1 - this.stageFlash) * 18);
       ctx.restore();
     }
 

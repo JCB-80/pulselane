@@ -1,11 +1,15 @@
-import type { HitSoundPackId } from '../config/gameConfig';
+import type { HitSoundPackId, RailEqId } from '../config/gameConfig';
 import type { AudioMasterClock } from '../core/AudioMasterClock';
 import type { JudgeGrade } from '../gameplay/LandingJudge';
 
 export class SfxSynthesizer {
   private soundPack: HitSoundPackId = 'piano_soft';
 
-  constructor(private readonly clock: AudioMasterClock) {}
+  private readonly clock: AudioMasterClock;
+
+  constructor(clock: AudioMasterClock) {
+    this.clock = clock;
+  }
 
   setSoundPack(pack: HitSoundPackId): void {
     this.soundPack = pack;
@@ -13,24 +17,52 @@ export class SfxSynthesizer {
 
   private readonly pentatonicHz = [261.63, 293.66, 329.63, 392.0, 440.0];
 
-  playLanding(grade: JudgeGrade, _combo: number, isSpring: boolean, laneIdx = 2): void {
+  playControl(strong: boolean): void {
+    const ctx = this.clock.getContext();
+    const out = this.clock.getMasterGain();
+    const now = ctx.currentTime;
+    this.tone(ctx, out, 1420, 440, .026, 'triangle', .044, now);
+    this.tone(ctx, out, strong ? 320 : 480, 158, .053, 'sine', .069, now);
+    if (strong) this.tone(ctx, out, 660, 880, .085, 'sine', .026, now + .026);
+  }
+
+  playLanding(grade: JudgeGrade, _combo: number, isSpring: boolean, laneIdx = 2,
+    midi?: number, playbackRate = 1, chordSize = 1, rail: RailEqId = 'eq_neon',
+    bpm = 120, timingMs?: number): void {
     const ctx = this.clock.getContext();
     if (ctx.state !== 'running') return;
     const t = ctx.currentTime;
     const dest = this.clock.getMasterGain();
-    const noteHz = this.pentatonicHz[Math.max(0, Math.min(4, laneIdx))] ?? 329.63;
+    // Playback-rate changes transpose the recording too. Keep struck notes in tune with it.
+    const noteHz = midi ? 440 * 2 ** ((midi - 69) / 12) * playbackRate
+      : this.pentatonicHz[Math.max(0, Math.min(4, laneIdx))] ?? 329.63;
 
     if (grade === 'MISS') {
       this.tone(ctx, dest, 140, 68, 0.14, 'triangle', 0.075, t);
       return;
     }
 
+    const vol = (grade === 'PERFECT' ? 1.0 : 0.65) / Math.max(1, chordSize);
+    if (grade === 'PERFECT' && timingMs !== undefined && rail !== 'eq_neon') {
+      // One harmonic per rail. Shape the tail by beat length and strike precision.
+      // No retrigger on hold release or on shield blocks. Chords share one gain budget.
+      const precise = 1 - Math.min(1, Math.abs(timingMs)/53);
+      const duration = Math.min(.14, 19 / Math.max(60, bpm));
+      const gain = vol * (.017 + precise * .013);
+      const pitch = midi ? noteHz : 440;
+      if (rail === 'eq_crystal') this.tone(ctx,dest,pitch*3,pitch*3,duration,'sine',gain,t);
+      if (rail === 'eq_pulse') this.tone(ctx,dest,166,67,duration*.75,'sine',gain*1.6,t);
+      if (rail === 'eq_comet') this.tone(ctx,dest,pitch*2,pitch,duration*.64,'triangle',gain,t);
+      if (rail === 'eq_solar') {
+        this.tone(ctx,dest,pitch*.5,pitch*.5,duration,'sine',gain,t);
+        this.tone(ctx,dest,pitch*2,pitch*3,duration*.68,'sine',gain*.7,t+.006);
+      }
+    }
     if (isSpring) {
-      this.tone(ctx, dest, noteHz, noteHz * 2, 0.14, 'sine', 0.06, t);
+      this.tone(ctx, dest, noteHz, noteHz * 2, 0.14, 'sine', 0.06 * vol, t);
       return;
     }
 
-    const vol = grade === 'PERFECT' ? 1.0 : 0.65;
     if (this.soundPack === 'mech_blue') {
       // Crisp mechanical blue-switch click + thock!
       this.tone(ctx, dest, 2600, 1100, 0.018, 'square', 0.045 * vol, t);
@@ -55,8 +87,16 @@ export class SfxSynthesizer {
       return;
     }
 
-    // Default: Soft musical electric-piano harmonic
-    if (grade === 'PERFECT') {
+    // A soft hammer transient plus a ringing partial from the actual melody.
+    if (midi !== undefined) {
+      this.tone(ctx, dest, 185, 76, .054, 'sine', .055 * vol, t);
+      if (midi) {
+        this.tone(ctx, dest, noteHz, noteHz, .31, 'sine', .108 * vol, t);
+        this.tone(ctx, dest, noteHz * 2.001, noteHz * 2, .115, 'sine', .043 * vol, t);
+      } else {
+        this.tone(ctx, dest, 920, 340, .038, 'triangle', .048 * vol, t);
+      }
+    } else if (grade === 'PERFECT') {
       this.tone(ctx, dest, noteHz * 2, noteHz * 2, 0.085, 'sine', 0.052, t);
       this.tone(ctx, dest, noteHz, noteHz * 0.98, 0.05, 'triangle', 0.032, t);
     } else if (grade === 'GREAT') {

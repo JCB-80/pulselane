@@ -1,0 +1,58 @@
+.nb-league,.nb-life,.nb-offers,.nb-chance {
+  color:#edf5ff; word-break:keep-all; font-variant-numeric:tabular-nums;
+}
+.nb-league .nb-btn,.nb-life .nb-btn,.nb-chance-key {
+  white-space:nowrap; word-break:keep-all; font-size:clamp(11px,3.3vw,14px);
+}
+.nb-league.nb-card,.nb-life.nb-card {
+  max-height:88dvh; overflow-y:auto; overscroll-behavior:contain;
+  background:linear-gradient(146deg,#18283d,#0b1222 70%); border:1px solid #49617a;
+  box-shadow:inset 0 1px #ffffff25,0 20px 48px #0008; gap:10px;
+}
+.nb-league-head,.nb-life-title,.nb-league-hero,.nb-offers>div {
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+}
+.nb-league-head button { padding:7px 10px; font-size:11px; }
+.nb-league-hero { padding:14px 12px; background:linear-gradient(115deg,#1d3953,#132338); border-radius:14px; border:1px solid #47748e; }
+.nb-league-hero>div { display:grid; gap:4px; text-align:left; }
+.nb-league-hero>div+div { text-align:right; color:#ffd87d; }
+.nb-league-hero small,.nb-league-hero span { font-size:10px; color:#bdcfe1; }
+.nb-league-hero strong { font-weight:900; font-size:clamp(14px,4vw,19px); }
+.nb-league-brief { color:#d4e1f4; text-align:left; font-size:11px; line-height:1.4; }
+.nb-league-brief b { color:#74e7d6; }
+.nb-league-list { max-height:32vh; overflow-y:auto; flex-shrink:0; }
+.nb-league-list>div { display:grid; grid-template-columns:22px minmax(0,1fr) auto auto; align-items:center; gap:7px; text-align:left; padding:10px 7px; font-size:12px; border-bottom:1px solid #b7d3ff16; }
+.nb-league-list b { color:#a8b9d4; text-align:center; }
+.nb-league-list>div:nth-child(-n+3) b {color:#fdd580}
+.nb-league-list .me {background:#264760;border-radius:8px}
+.nb-league-list span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.nb-league-list small { color:#bcd1ed; font-size:10px; }
+.nb-league-list strong { text-align:right; min-width:44px; color:#a7f3ff; }
+.nb-league details,.nb-offers { background:#0b1425; border-radius:12px; text-align:left; padding:11px; font-size:12px; }
+.nb-league summary { font-weight:800; cursor:pointer; }
+.nb-offers strong { display:block; color:#ffdc94; font-size:14px; }
+.nb-league p,.nb-offers p { color:#bccfe7; line-height:1.5; font-size:11px; margin:7px 0; }
+.nb-offers>div { padding-top:6px; border-top:1px solid #ffffff17; font-size:11px; }
+.nb-offers span { color:#bfcedc; }
+.nb-ticket,.nb-practice+button { width:100%; margin:5px 0; padding:9px; }
+.nb-practice { display:grid; grid-template-columns:repeat(3,minmax(64px,1fr)); gap:8px; }
+.nb-practice input,.nb-practice select { display:block; box-sizing:border-box; margin-top:5px; width:100%; color:white; background:#1a2a42; border-radius:8px; padding:8px; border:1px solid #425c76; }
+.nb-life { text-align:center; }
+.nb-life-title { font-size:21px; }
+.nb-life-title b { color:#ffc58d; }
+.nb-life-meter { background:#0c101c; height:4px; border-radius:4px; overflow:hidden; }
+.nb-life-meter i { display:block; height:100%; background:#ff937f; transform-origin:left; }
+.nb-life-info,.nb-life-stage { font-size:13px; font-weight:750; line-height:1.5; }
+.nb-life-info { color:#f9d790; }
+.nb-life-actions { display:grid; gap:6px; }
+.nb-life-actions small { color:#fec8c1; margin-bottom:5px; }
+.nb-chance { display:grid; place-items:center; gap:6px; }
+.nb-chance strong { font-size:24px; }
+.nb-chance span { color:#d0e8fe; font-size:14px; }
+.nb-chance-key { position:relative; width:105px; height:105px; border-radius:50%; color:white; font-weight:900; background:#0b3755; border:3px solid #60e0ff; margin:80px; touch-action:none; }
+.nb-chance-key i { position:absolute; inset:-3px; border-radius:50%; border:2px solid #ffce7e; box-shadow:0 0 16px #fbac6c77; pointer-events:none; }
+.nb-chance-key.on { background:#245c85; box-shadow:0 0 36px #5ad5ff; }
+.nb-ingame.nb-shattered::after { content:""; position:absolute; inset:0; box-shadow:inset 0 0 30px #ff3c52cc; pointer-events:none; animation:nb-guard-fade .42s forwards; }
+@keyframes nb-guard-fade { from {opacity:1} to {opacity:0} }
+.nb-run-mode { font-size:10px; color:#dfebff; text-shadow:0 1px 3px #080b18; font-weight:800; white-space:nowrap; }
+@media(prefers-reduced-motion:reduce) { .nb-ingame.nb-shattered::after {animation:none;opacity:0} }

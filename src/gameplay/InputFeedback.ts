@@ -6,13 +6,13 @@ export type MissReason = 'UNPLAYED' | 'HOLD_RELEASE';
 export type FailureCause = 'FAST' | 'LATE' | MissReason;
 
 export function explainRejectedPress(
-  notes: readonly SekaiNote[], lane: number, songTime: number
+  notes: readonly SekaiNote[], lane: number, songTime: number, playbackRate = 1
 ): PressFeedback | null {
   let neighboringLane = false;
   let nearbySameLane: PressFeedback | null = null;
   let nearestSame = 245;
   for (const note of notes) {
-    const delta = (songTime - note.timeSec) * 1000;
+    const delta = (songTime - note.timeSec) * 1000 / playbackRate;
     if (delta < -245) break;
     if (delta > 245 || note.hit || note.kind === 'FLICK') continue;
     if (note.lane !== lane) {

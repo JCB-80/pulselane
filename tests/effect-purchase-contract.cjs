@@ -1,0 +1,63 @@
+/* Isolated memory stub. No IAP bridge, external requests, or real player storage. */
+const assert = require('node:assert/strict');
+const { OfflineStorage } = require('../src/services/OfflineStorage.ts');
+const { HIT_EFFECT_CATALOG } = require('../src/config/gameConfig.ts');
+const before = { gems: 600, highScores: { st01_funky_overdrive: 9087 }, clearedStages: [1, 2],
+  equippedHitEffect: 'gold_fireworks', unlockedHitEffects: ['neon_ring', 'gold_fireworks'] };
+let saved = JSON.stringify(before);
+let fault = true;
+Object.defineProperty(globalThis,'localStorage',{value:{
+  getItem: () => saved,
+  setItem: (_, value) => { if (fault) throw new Error('quota'); saved = value; }
+}});
+const shop = new OfflineStorage();
+const buy = (id, account = shop) => account.buyOrEquipHitEffect(id, HIT_EFFECT_CATALOG.find(e=>e.id===id).priceGems);
+assert.equal(buy('stellar_wings').ok, false, 'storage failure cannot complete an equip or purchase');
+assert.equal(shop.getSave().gems, before.gems);
+assert.deepEqual(shop.getSave().unlockedHitEffects, before.unlockedHitEffects);
+assert.equal(shop.getSave().equippedHitEffect, before.equippedHitEffect);
+assert.equal(shop.buyOrEquipBeamShape('lightning_bolt',300).ok, false, 'failed save must not equip a beam');
+assert.equal(shop.getSave().gems, before.gems);
+assert.equal(shop.getSave().equippedBeamShape, 'classic_beam');
+fault = false;
+assert(buy('stellar_wings').ok);
+assert.equal(shop.getSave().gems, 80);
+assert.equal(buy('holo_shockwave').ok,false);
+const reloaded = new OfflineStorage();
+assert.equal(reloaded.getSave().equippedHitEffect, 'stellar_wings');
+for (const id of ['neon_ring','gold_fireworks','stellar_wings','stellar_wings']) assert(buy(id, reloaded).ok);
+assert.deepEqual(reloaded.getSave().highScores,before.highScores);
+assert.deepEqual(reloaded.getSave().clearedStages,before.clearedStages);
+assert.equal(reloaded.getSave().gems,80);
+assert.equal(reloaded.buyOrEquipBeamShape('lightning_bolt',300).ok,false);
+assert.equal(reloaded.getSave().gems,80);
+assert.equal(reloaded.getSave().unlockedHitEffects.length,3);
+reloaded.activateVipPass(0);
+assert.equal(reloaded.getSave().equippedHitEffect, 'holo_shockwave');
+reloaded.activateConcertPack(0);
+assert.equal(reloaded.getSave().equippedHitEffect, 'gold_fireworks');
+assert.equal(reloaded.getSave().gems,80);
+saved = JSON.stringify(before);
+const beamAccount = new OfflineStorage();
+assert(beamAccount.buyOrEquipBeamShape('lightning_bolt',300).ok);
+assert.equal(beamAccount.getSave().gems, 300);
+const beamReload = new OfflineStorage();
+assert.equal(beamReload.getSave().equippedBeamShape, 'lightning_bolt');
+assert(beamReload.buyOrEquipBeamShape('classic_beam',0).ok);
+assert(beamReload.buyOrEquipBeamShape('lightning_bolt',300).ok);
+assert.equal(new OfflineStorage().getSave().gems, 300);
+assert.deepEqual(beamReload.getSave().highScores, before.highScores);
+assert.deepEqual(beamReload.getSave().clearedStages, before.clearedStages);
+console.log('FX storage failure, gems, re-equip, existing VIP and Concert unlocks and reload passed');
+
+const earned=new OfflineStorage();
+const wallet=earned.getSave().gems;
+assert(earned.restoreServerCosmetics(['eq_pulse','stellar_wings','taiko_drum','holo_rainbow']));
+assert(earned.restoreServerCosmetics(['eq_pulse','stellar_wings','taiko_drum','holo_rainbow']));
+const inventory=new OfflineStorage().getSave();
+assert.equal(inventory.gems,wallet);
+for(const [key,item] of [['unlockedRailEqs','eq_pulse'],['unlockedHitEffects','stellar_wings'],
+  ['unlockedHitSounds','taiko_drum'],['unlockedNoteSkins','holo_rainbow']]){
+  assert.equal(inventory[key].filter(v=>v===item).length,1);
+}
+console.log('League cosmetics restored once without charging gems');

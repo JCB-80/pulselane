@@ -46,6 +46,11 @@ export function getFunRankLabel(rank: number): { label: string; color: string } 
 }
 
 const DECOR_I18N: Record<string, { en: [string, string]; ja: [string, string] }> = {
+  sunset_sails: { en: ['Sunset Sails', 'Golden sails with shimmering reflections'], ja: ['夕映えの帆', '金色の帆と水面の光'] },
+  neon_skyline: { en: ['Neon Skyline', 'Windows light up with the music'], ja: ['ネオンの街', '音楽に合わせて輝く夜景'] },
+  prism_bloom: { en: ['Prism Bloom', 'Crystal wings open on each beat'], ja: ['プリズムブルーム', 'リズムに合わせて開く水晶の翼'] },
+  golden_organ: { en: ['Golden Organ', 'Polished pipes follow each frequency band'], ja: ['黄金のオルガン', '低音と高音で光る金色のパイプ'] },
+  eclipse_corona: { en: ['Eclipse Corona', 'Solar flares and rings around the eclipse'], ja: ['日食のコロナ', '赤い太陽を包む軌道と炎'] },
   woofer_speaker: { en: ['Dual Bass Woofers', '3D thumping subwoofer towers on both sides'], ja: ['デュアル重低音ウーファー', 'ビートに合わせて振動する3Dスピーカー'] },
   club_spotlights: { en: ['Club Moving Spotlights', 'Overhead truss sweeping volumetric beams'], ja: ['クラブ・ムービングライト', '天井トラスから揺れる立体スポット光'] },
   side_equalizer: { en: ['LED Light Pillars', 'Tall pixel-matrix LED spectrum pillars'], ja: ['LEDライトピラー', '左右に輝くピクセルLEDイコライザー柱'] },
@@ -75,10 +80,11 @@ const BEAM_SHAPE_I18N: Record<string, { en: [string, string]; ja: [string, strin
 };
 
 const HIT_EFFECT_I18N: Record<string, { en: [string, string]; ja: [string, string] }> = {
-  neon_ring: { en: ['Classic Neon Ring', 'Clean circular pulse ring (Default)'], ja: ['クラシックリング', 'シンプルな円形パルス (標準)'] },
-  diamond_shard: { en: ['Diamond Shards', '8-way crystal shard explosion on hit'], ja: ['ダイヤ破片爆発', 'ヒット時に8方向クリスタル飛散'] },
-  gold_fireworks: { en: ['Gold Fireworks', 'Concert pyro sparks + twin gold rings'], ja: ['ゴールド花火', 'コンサート火花＋二重黄金リング'] },
-  holo_shockwave: { en: ['Hologram Shockwave', 'Rainbow double-ring + 4-point star flare'], ja: ['ホログラム衝撃波', '虹色二重リング＋十字星光フレア'] },
+  neon_ring: { en: ['Classic Neon Ring', 'Blue rings ripple to the beat'], ja: ['クラシックリング', '拍に合わせて広がる青い光'] },
+  diamond_shard: { en: ['Diamond Shards', 'Fans of cut ice on both sides of the stage'], ja: ['ダイヤ破片爆発', 'ステージの両側に氷の結晶が広がる'] },
+  gold_fireworks: { en: ['Gold Fireworks', 'Golden bursts over the crowd'], ja: ['ゴールド花火', '客席の上で金色の花火が開く'] },
+  holo_shockwave: { en: ['Hologram Shockwave', 'Stars race along rainbow orbits'], ja: ['ホログラム衝撃波', '虹色の軌道を星が駆ける'] },
+  stellar_wings: { en: ['Starlight Wings', 'Luminous feathers unfold into rose-gold wings'], ja: ['星明かりの翼', '光る羽根がローズゴールドの翼に変わる'] },
 };
 
 const HIT_SOUND_I18N: Record<string, { en: [string, string]; ja: [string, string] }> = {
@@ -114,8 +120,8 @@ const IAP_I18N: Record<string, { en: [string, string, string?]; ja: [string, str
     ja: ['👑 VIPオーバードライブパス', '広告削除・ジェム2倍・シールド+3・VIP限定演出・+500💎', '最強コスパ'],
   },
   nb_gems_200: {
-    en: ['💎 Starter Pack (200💎 + 1 Shield)', 'Light starter bundle with bonus shield'],
-    ja: ['💎 スターターパック (200💎 + シールド1)', '気軽に始められるお得バンドル'],
+    en: ['💎 Starter Pack (200💎)', 'Cosmetic gems'],
+    ja: ['💎 スターターパック (200💎)', '気軽に始められるお得バンドル'],
   },
   nb_gems_750: {
     en: ['💎 Value Gem Pack (750💎)', '+15% bonus · Popular skins & items pack', '+15%'],

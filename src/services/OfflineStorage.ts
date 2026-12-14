@@ -1,13 +1,17 @@
 import {
+  BUILTIN_TRACKS,
   GAME_CONFIG,
   SEASON_PASS_TIERS,
+  STAGE_DECORS,
+  RAIL_EQS,
+  type RailEqId,
   type BeamShapeId,
   type HitEffectId,
   type HitSoundPackId,
   type NoteSkinId,
   type ProfileTitleId,
   type StageDecorId,
-} from '../config/gameConfig';
+} from '../config/gameConfig.ts';
 import type { GhostSample } from '../modes/GhostRaceMode';
 
 export interface PlayerSaveData {
@@ -33,6 +37,8 @@ export interface PlayerSaveData {
   equippedHitEffect: HitEffectId;
   unlockedHitEffects: HitEffectId[];
   equippedBeamShape: BeamShapeId;
+  equippedRailEq: RailEqId;
+  unlockedRailEqs: RailEqId[];
   unlockedBeamShapes: BeamShapeId[];
   equippedTitle: ProfileTitleId;
   unlockedTitles: ProfileTitleId[];
@@ -65,7 +71,11 @@ export class OfflineStorage {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PlayerSaveData>;
+        const unlockedRailEqs = RAIL_EQS.filter(s => s.priceGems === 0 ||
+          (Array.isArray(parsed.unlockedRailEqs) && parsed.unlockedRailEqs.includes(s.id))).map(s => s.id);
         return {
+          unlockedRailEqs,
+          equippedRailEq: unlockedRailEqs.find(id => id === parsed.equippedRailEq) ?? 'eq_neon',
           gems: typeof parsed.gems === 'number' ? parsed.gems : 120,
           adFreePass: !!parsed.adFreePass,
           seasonPassPremium: !!parsed.seasonPassPremium,
@@ -130,6 +140,8 @@ export class OfflineStorage {
       equippedHitEffect: 'neon_ring',
       unlockedHitEffects: ['neon_ring'],
       equippedBeamShape: 'classic_beam',
+      equippedRailEq: 'eq_neon',
+      unlockedRailEqs: ['eq_neon'],
       unlockedBeamShapes: ['classic_beam'],
       equippedTitle: 'none',
       unlockedTitles: ['none'],
@@ -144,11 +156,12 @@ export class OfflineStorage {
     };
   }
 
-  private persist(): void {
+  private persist(snapshot = this.data): boolean {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      return true;
     } catch {
-      // ignore quota
+      return false;
     }
   }
 
@@ -300,32 +313,52 @@ export class OfflineStorage {
     return { ok: true, msg: '타격음 팩 구매 & 적용 완료!' };
   }
 
+  private equipCosmetic(cost: number, change: Partial<PlayerSaveData>, message: string): { ok: boolean; msg: string } {
+    if (this.data.gems < cost) return { ok: false, msg: `젬이 부족합니다! (필요: 💎 ${cost})` };
+    // Write the ownership and balance together. Keep the live object unchanged on failure.
+    const next = { ...this.data, ...change, gems: this.data.gems - cost };
+    if (!this.persist(next)) return { ok: false, msg: '저장하지 못해 장착이 취소됐어요. 젬은 그대로예요.' };
+    Object.assign(this.data, next);
+    return { ok: true, msg: message };
+  }
+
   buyOrEquipHitEffect(id: HitEffectId, priceGems: number): { ok: boolean; msg: string } {
-    if (this.data.unlockedHitEffects.includes(id)) {
-      this.data.equippedHitEffect = id;
-      this.persist();
-      return { ok: true, msg: '히트 이펙트를 적용했습니다!' };
-    }
-    if (this.data.gems < priceGems) return { ok: false, msg: `젬이 부족합니다! (필요: 💎 ${priceGems})` };
-    this.data.gems -= priceGems;
-    this.data.unlockedHitEffects.push(id);
-    this.data.equippedHitEffect = id;
-    this.persist();
-    return { ok: true, msg: '히트 이펙트 구매 & 적용 완료!' };
+    const items = this.data.unlockedHitEffects;
+    const owned = items.includes(id);
+    return this.equipCosmetic(owned ? 0 : priceGems, {
+      equippedHitEffect: id, unlockedHitEffects: owned ? items : [...items, id],
+    }, owned ? '히트 이펙트를 적용했습니다!' : '히트 이펙트 구매 & 적용 완료!');
   }
 
   buyOrEquipBeamShape(id: BeamShapeId, priceGems: number): { ok: boolean; msg: string } {
-    if (this.data.unlockedBeamShapes.includes(id)) {
-      this.data.equippedBeamShape = id;
-      this.persist();
-      return { ok: true, msg: '빛기둥 모양을 적용했습니다!' };
-    }
-    if (this.data.gems < priceGems) return { ok: false, msg: `젬이 부족합니다! (필요: 💎 ${priceGems})` };
-    this.data.gems -= priceGems;
-    this.data.unlockedBeamShapes.push(id);
-    this.data.equippedBeamShape = id;
-    this.persist();
-    return { ok: true, msg: '빛기둥 모양 구매 & 적용 완료!' };
+    const items = this.data.unlockedBeamShapes;
+    const owned = items.includes(id);
+    return this.equipCosmetic(owned ? 0 : priceGems, {
+      equippedBeamShape: id, unlockedBeamShapes: owned ? items : [...items, id],
+    }, owned ? '빛기둥 모양을 적용했습니다!' : '빛기둥 모양 구매 & 적용 완료!');
+  }
+
+  restoreServerCosmetics(ids:readonly string[]):boolean {
+    const change:Partial<PlayerSaveData>={};
+    const add=RAIL_EQS.filter(spec=>ids.includes(spec.id) && !this.data.unlockedRailEqs.includes(spec.id));
+    if(add.length) change.unlockedRailEqs=[...this.data.unlockedRailEqs,...add.map(s=>s.id)];
+    if(ids.includes('taiko_drum') && !this.data.unlockedHitSounds.includes('taiko_drum'))
+      change.unlockedHitSounds=[...this.data.unlockedHitSounds,'taiko_drum'];
+    if(ids.includes('holo_rainbow') && !this.data.unlockedNoteSkins.includes('holo_rainbow'))
+      change.unlockedNoteSkins=[...this.data.unlockedNoteSkins,'holo_rainbow'];
+    if(ids.includes('stellar_wings') && !this.data.unlockedHitEffects.includes('stellar_wings'))
+      change.unlockedHitEffects=[...this.data.unlockedHitEffects,'stellar_wings'];
+    return !Object.keys(change).length || this.equipCosmetic(0,change,'').ok;
+  }
+
+  buyOrEquipRailEq(id: RailEqId): { ok: boolean; msg: string } {
+    const spec = RAIL_EQS.find(s => s.id === id);
+    if (!spec) return { ok: false, msg: '레일 EQ를 찾을 수 없습니다.' };
+    const items = this.data.unlockedRailEqs;
+    const owned = items.includes(id);
+    return this.equipCosmetic(owned ? 0 : spec.priceGems, {
+      equippedRailEq: id, unlockedRailEqs: owned ? items : [...items, id],
+    }, '레일 EQ를 장착했습니다.');
   }
 
   buyOrEquipTitle(id: ProfileTitleId, priceGems: number): { ok: boolean; msg: string } {
@@ -350,25 +383,15 @@ export class OfflineStorage {
   }
 
   buyOrToggleDecor(id: StageDecorId, priceGems: number): { ok: boolean; msg: string } {
-    if (this.data.unlockedDecors.includes(id)) {
-      const idx = this.data.equippedDecors.indexOf(id);
-      if (idx >= 0) {
-        this.data.equippedDecors.splice(idx, 1);
-        this.persist();
-        return { ok: true, msg: '배치를 해제했습니다.' };
-      }
-      this.data.equippedDecors.push(id);
-      this.persist();
-      return { ok: true, msg: '스테이지 주변에 배치했습니다!' };
-    }
-    if (this.data.gems < priceGems) {
-      return { ok: false, msg: `젬이 부족합니다! (필요: 💎 ${priceGems})` };
-    }
-    this.data.gems -= priceGems;
-    this.data.unlockedDecors.push(id);
-    this.data.equippedDecors.push(id);
-    this.persist();
-    return { ok: true, msg: '구매 및 스테이지 배치 완료!' };
+    const spec = STAGE_DECORS.find(d => d.id === id);
+    if (!spec || spec.priceGems !== priceGems) return { ok: false, msg: '상품과 가격을 다시 확인하세요.' };
+    const { unlockedDecors, equippedDecors } = this.data;
+    const owned = unlockedDecors.includes(id);
+    const remove = owned && equippedDecors.includes(id);
+    return this.equipCosmetic(owned ? 0 : spec.priceGems, {
+      unlockedDecors: owned ? unlockedDecors : [...unlockedDecors, id],
+      equippedDecors: remove ? equippedDecors.filter(d => d !== id) : [...new Set([...equippedDecors, id])],
+    }, remove ? '배치를 해제했습니다.' : owned ? '다시 배치했습니다.' : '구매하고 배치했습니다.');
   }
 
   addShields(qty: number): void {
@@ -462,7 +485,7 @@ export class OfflineStorage {
 
   getMaxUnlockedStage(): number {
     let unlocked = 1;
-    while (this.data.clearedStages.includes(unlocked) && unlocked < 20) {
+    while (this.data.clearedStages.includes(unlocked) && unlocked < BUILTIN_TRACKS.length) {
       unlocked++;
     }
     return unlocked;
