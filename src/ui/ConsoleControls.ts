@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { pick } from '../i18n/i18n';
 
 // Small hand-drawn faces for the physical controls. All colors are local to each SVG.
 const symbols = {
@@ -35,7 +36,8 @@ export function icon(name: keyof typeof symbols): string {
 }
 
 export function wordmark(): string {
-  return `<div class="nb-brand" lang="en">${icon('pulse')}<span>MAD<b>HAND</b></span></div>`;
+  const brand = pick('미친<b>손</b>', 'MAD<b>HAND</b>', 'マッド<b>ハンド</b>');
+  return `<div class="nb-brand">${icon('pulse')}<span>${brand}</span></div>`;
 }
 
 // Keep press feedback on its own key. A rebuilt panel must never inherit the old key's flash.

@@ -105,10 +105,10 @@
 .nb-inventory .nb-icon { margin-left:6px; }
 .nb-inventory b { color:var(--honey); }
 .nb-pills {
-  display:grid; grid-template-columns: .87fr 1.42fr 1.04fr 38px;
+  display:grid; grid-template-columns: .86fr 1.38fr 1fr 44px;
   gap:7px; padding-bottom:3px;
 }
-.nb-pills button { height:33px; gap:5px; font-size:12px; }
+.nb-pills button { min-height:44px; gap:5px; font-size:12px; }
 #nb-auth-btn span { overflow:hidden; text-overflow:ellipsis; font-weight:650; }
 #nb-auth-btn .nb-icon { color:#bacbed; }
 #nb-pass-btn { color:#ffe7ad; }
@@ -137,7 +137,7 @@
 }
 .nb-btn.nb-tab,.nb-fx-options button {
   display:flex; align-items:center; justify-content:center;
-  font-size:clamp(11px,3vw,12.5px); padding:7px 1px; min-height:31px;
+  font-size:clamp(11px,3vw,12.5px); padding:8px 2px; min-height:44px;
   color:#c8d6ec; font-weight:750; border-radius:8px;
   background:linear-gradient(#33415f,#1d2940 50%,#1b263e);
 }
@@ -159,11 +159,11 @@
   padding-bottom:12px; pointer-events:none;
 }
 .nb-stage-stepper {
-  display:grid; width:100%; grid-template-columns:42px minmax(0,1fr) 42px;
-  gap:5px; align-items:center; pointer-events:auto;
+  display:grid; width:100%; grid-template-columns:44px minmax(0,1fr) 44px;
+  gap:6px; align-items:center; pointer-events:auto;
 }
 .nb-step-arrow {
-  width:42px; height:42px; border-radius:50%; color:white; font-size:17px;
+  width:44px; height:44px; border-radius:50%; color:white; font-size:17px;
   background:radial-gradient(ellipse at 50% -20%,#586b88,#232d46 56%,#111a30);
   --depth:4px; --lip:#10162c;
 }
@@ -253,9 +253,9 @@
 .nb-dock-btn .nb-icon { width:23px; height:23px; }
 .nb-pass-link { display:flex; justify-content:center; margin-top:7px; }
 .nb-pass-link .nb-btn {
-  --depth:2px; font-weight:600; font-size:10.5px; padding:5px 11px;
+  --depth:2px; font-weight:700; font-size:11.5px; min-height:44px; padding:0 16px;
   background:linear-gradient(#202b42,#141c30); --light:#687fa655;
-  color:#c2cee1; border-radius:8px; gap:4px;
+  color:#d2ddf0; border-radius:10px; gap:5px;
 }
 .nb-pass-link .nb-icon { width:11px; height:11px; }
 
@@ -288,7 +288,7 @@
 }
 .nb-buy-pill,#nb-nick-save {
   --lip:#186386; --light:#c4fbff; background:linear-gradient(170deg,#9ef2ff,#47c5ef 65%,#3bb0e4);
-  text-shadow:0 1px 0 #d9ffff5c; min-height:32px; color:#07182c; line-height:1.2;
+  text-shadow:0 1px 0 #d9ffff5c; min-height:44px; color:#07182c; line-height:1.2;
 }
 .nb-buy-pill.gold,.nb-buy-pill[data-confirm] {
   --lip:#994821; --light:#fff7c7;
@@ -304,7 +304,7 @@
 .nb-fx-stage { box-shadow:0 0 0 1px #657fa077,0 2px #000a; }
 .nb-btn.nb-pill { --depth:2px; border-radius:10px; padding:5px 8px; }
 .nb-btn.nb-pill .nb-icon { width:16px; height:16px; }
-#nb-close-studio,#nb-exit-btn { display:grid; place-items:center; width:32px; height:32px; flex:none; padding:0; }
+#nb-close-studio,#nb-exit-btn { display:grid; place-items:center; width:44px; height:44px; flex:none; padding:0; }
 .nb-btn.nb-pill#nb-exit-btn { background:linear-gradient(#3e4761,#1b2439); }
 .nb-card .nb-skin-item { --light:#9acfff70; }
 .nb-btn.nb-skin-item.equipped { border-color:#75e5fe; }
@@ -342,8 +342,8 @@ html[data-edition] .nb-login .nb-welcome { gap:15px; padding:24px 17px; }
 .nb-login #nb-login-status { font-size:11px; color:var(--ice); }
 .nb-login #nb-login-status:empty { display:none; }
 .nb-btn:is([data-first-login],[data-prov]) {
-  min-height:42px; display:flex; align-items:center; justify-content:center;
-  border-radius:12px; font-size:13px; font-weight:800;
+  min-height:46px; display:flex; align-items:center; justify-content:center;
+  border-radius:12px; font-size:13.5px; font-weight:800;
 }
 .nb-btn:is([data-first-login=GOOGLE],[data-prov=GOOGLE]) {
   background:#fff; color:#13223b; --light:#fff; --lip:#a8afbd; text-shadow:none;
@@ -416,3 +416,23 @@ html[data-edition] .nb-login .nb-welcome { gap:15px; padding:24px 17px; }
   background:#1d2c44; color:#ccdef7; opacity:1 !important; text-shadow:none;
 }
 .nb-pass-tier button.gold:disabled { color:#f5d7a0; background:#362e2e; }
+
+/* MadHand / 미친손 Commercial Neon Combo, Fever & Tactile Glow Polish */
+.nb-brand {
+  text-shadow: 0 2px 0 #3a528088, 0 0 18px rgba(110, 234, 255, 0.45);
+}
+.nb-brand b {
+  text-shadow: 0 2px 0 #8b1e3f, 0 0 18px rgba(255, 82, 114, 0.55);
+}
+#nb-play-btn:not(.locked) {
+  box-shadow:
+    inset 0 1.5px 0 #fff4dbe8,
+    inset 0 -2px 0 #7a0c3280,
+    0 var(--depth) 0 var(--lip),
+    0 calc(var(--depth) + 1px) 0 var(--bed),
+    0 8px 26px rgba(255, 56, 100, 0.45);
+}
+.nb-dock-btn {
+  min-height: 54px;
+  box-shadow: var(--key-shadow), 0 0 12px rgba(110, 234, 255, 0.08);
+}
