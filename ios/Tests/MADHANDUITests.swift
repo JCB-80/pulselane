@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class MADHANDUITests: XCTestCase {
     @MainActor private lazy var app = XCUIApplication()
@@ -10,10 +11,31 @@ final class MADHANDUITests: XCTestCase {
     }
 
     @MainActor private func capture(_ name: String) {
-        let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        var frame = XCUIScreen.main.screenshot()
+        // WebKit may expose controls before the first layer is composited.
+        if name.hasSuffix("-guest") {
+            for _ in 0..<12 {
+                if hasContent(frame) { break }
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+                frame = XCUIScreen.main.screenshot()
+            }
+            XCTAssertTrue(hasContent(frame), "Blank guest screen after WebKit launch")
+        }
+        let image = XCTAttachment(screenshot: frame)
         image.name = name
         image.lifetime = .keepAlways
         add(image)
+    }
+
+    @MainActor private func hasContent(_ frame: XCUIScreenshot) -> Bool {
+        guard let image = frame.image.cgImage,
+              let gray = CGContext(data: nil, width: 32, height: 64, bitsPerComponent: 8,
+                                   bytesPerRow: 32, space: CGColorSpaceCreateDeviceGray(),
+                                   bitmapInfo: CGImageAlphaInfo.none.rawValue),
+              let bytes = gray.data else { return false }
+        gray.draw(image, in: CGRect(x: 0, y: 0, width: 32, height: 64))
+        let pixels = bytes.assumingMemoryBound(to: UInt8.self)
+        return (0..<(32 * 64)).filter { pixels[$0] > 65 }.count > 24
     }
 
     @discardableResult
@@ -23,6 +45,15 @@ final class MADHANDUITests: XCTestCase {
         ).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 25), "Missing button \(label)", file: file, line: line)
         return item
+    }
+
+    @MainActor private func modeControl(_ label: String) -> XCUIElement {
+        // WKWebView represents aria-pressed buttons as Switch on iOS 27.2.
+        let toggle = app.webViews.firstMatch.switches.matching(
+            NSPredicate(format: "label ==[c] %@", label)
+        ).firstMatch
+        if toggle.waitForExistence(timeout: 5) { return toggle }
+        return button(label)
     }
 
     @MainActor private func checkControl(_ item: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
@@ -40,10 +71,10 @@ final class MADHANDUITests: XCTestCase {
         app.launch()
         if !isDuo { XCUIDevice.shared.orientation = .portrait }
         let guest = button("Continue as Guest")
-        capture("\(mode)-guest")
         checkControl(guest)
+        capture("\(mode)-guest")
         guest.tap()
-        XCTAssertTrue(button("Tour").isHittable)
+        XCTAssertTrue(button("ST.01 PLAY").isHittable)
     }
 
     @MainActor private func play(_ stage: String, bpm: Int) {
@@ -136,6 +167,9 @@ final class MADHANDUITests: XCTestCase {
     @MainActor func testGuestMenusAndFirstRecording() {
         enter("tour")
         capture("tour-lobby")
+        play("01", bpm: 72)
+        if isDuo { return }
+        checkControl(modeControl("Tour"))
         button("Settings").tap()
         let closeSettings = button("Close")
         capture("settings")
@@ -150,12 +184,13 @@ final class MADHANDUITests: XCTestCase {
         capture("studio")
         checkControl(closeStudio)
         closeStudio.tap()
-        play("01", bpm: 72)
     }
 
     @MainActor func testHardcoreFinale() {
         enter("finale")
-        button("Hardcore").tap()
+        let hardcore = modeControl("Hardcore")
+        checkControl(hardcore)
+        hardcore.tap()
         XCTAssertTrue(button("ST.25 PLAY").isHittable)
         capture("hardcore-selection")
         play("25", bpm: 222)

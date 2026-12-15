@@ -37,6 +37,14 @@ tests = ET.parse(project / "xcshareddata/xcschemes/MADHAND.xcscheme").findall(
 assert len(tests) == 1 and tests[0].attrib["BlueprintName"] == "MADHANDUITests"
 assert tests[0].attrib["BlueprintIdentifier"] + " /* MADHANDUITests */ = {" in pbx
 
+# A near-match for this optional delegate hook compiles but is never dispatched.
+bridge = (app / "LeagueBridge.swift").read_text(encoding="utf-8")
+assert "delegate: RejectRedirects()" in bridge
+redirects = bridge.split("class RejectRedirects:", 1)[1]
+assert re.search(r"task:\s*URLSessionTask,\s*willPerformHTTPRedirection\b", redirects), \
+    "League redirect callback must receive URLSessionTask"
+assert "completionHandler(nil)" in redirects
+
 info = plistlib.loads((app / "Info.plist").read_bytes())
 assert len(info["UISupportedInterfaceOrientations"]) == 4
 assert info["UIApplicationSceneManifest"]["UISceneConfigurations"]["UIWindowSceneSessionRoleApplication"]

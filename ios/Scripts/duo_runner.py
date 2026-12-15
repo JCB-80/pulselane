@@ -13,6 +13,7 @@ class DuoRunner:
         if device["name"] != "iPhone Duo" or not os.getenv("CM_BUILD_ID"):
             raise ValueError("Expected a Codemagic iPhone Duo destination")
         self.udid = device["udid"]
+        self.cold_start = device.get("initial_state") == "Shutdown"
         self.evidence = evidence
         self.samples = {}
         self.finished = {}
@@ -22,13 +23,33 @@ class DuoRunner:
         tools = self.evidence.parent / "idb-bin"
         subprocess.run(["bash", "ios/Scripts/prepare_duo.sh", str(tools)], check=True)
         self.bin = Path(tools.read_text().strip())
-        subprocess.run(["xcrun", "simctl", "bootstatus", self.udid, "-b"], check=True, timeout=120)
+        self.boot()
         self.set_angle(0)
+
+    def boot(self):
+        # iOS 27 can exit 0 with a terminal migration failure. Do not send an
+        # angle command until the actual boot outcome has been inspected.
+        for attempt in (1, 2):
+            result = subprocess.run(["xcrun", "simctl", "bootstatus", self.udid, "-b"],
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, timeout=210)
+            log = result.stdout or ""
+            (self.evidence / f"duo-boot-{attempt}.log").write_text(log)
+            print(log[-450:], flush=True)
+            failed = "Data Migration Failed" in log or "Status=3, isTerminal=YES" in log
+            if not failed:
+                result.check_returncode()
+                return
+            if attempt == 2 or not self.cold_start:
+                raise ValueError("Duo simulator data migration failed before hinge test")
+            # Only our initially shut down simulator on the ephemeral Mac.
+            # Never erase the simulator or act on any other device.
+            subprocess.run(["xcrun", "simctl", "shutdown", self.udid], check=True, timeout=45)
 
     def hinge(self, *args):
         cmd = [str(self.bin / "idb"), "--companion-path", str(self.bin / "idb_companion"),
                "hinge", "--udid", self.udid, *args]
-        return subprocess.check_output(cmd, timeout=18, text=True)
+        return subprocess.check_output(cmd, timeout=45 if not self.samples else 18, text=True)
 
     def read_angle(self):
         return json.loads(self.hinge("--json"))["angle"]

@@ -35,7 +35,8 @@ def destinations(inventory):
                 continue
             priority = (version, name == "iPhone 17")
             if model not in selected or priority > versions[model]:
-                selected[model] = dict(udid=device["udid"], name=name, runtime=key)
+                selected[model] = dict(udid=device["udid"], name=name, runtime=key,
+                                       initial_state=device.get("state"))
                 versions[model] = priority
     return selected
 
@@ -85,10 +86,13 @@ def test_on(common, model, device):
     screenshots = EVIDENCE / model
     subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--path", str(bundle),
                     "--output-path", str(screenshots)], check=True)
-    status.check_returncode()
+    # Keep the actual assertion failures and named tests even on xcodebuild exit 65.
     summary = json.loads(output("xcrun", "xcresulttool", "get", "test-results", "summary",
                                 "--path", str(bundle)))
     (EVIDENCE / f"{model}-summary.json").write_text(json.dumps(summary, indent=2))
+    for failure in summary.get("testFailures", []):
+        print(f"{model}: {failure.get('testName', '')} {failure.get('failureText', '')}", flush=True)
+    status.check_returncode()
     validate_summary(summary)
     captures = [p for p in screenshots.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".heic")]
     if len(captures) < 5:
@@ -153,6 +157,14 @@ def main():
             report[model] = "failed"
             if model == "duo":
                 report["fold_unfold"] = "incomplete"
+        finally:
+            # Free the first simulator's memory on the 8GB runner. This never
+            # stops an already-running simulator or another project's device.
+            if model == "phone" and device["initial_state"] == "Shutdown" and "duo" in devices:
+                try:
+                    subprocess.run(["xcrun", "simctl", "shutdown", device["udid"]], check=False, timeout=45)
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    print(f"Phone simulator shutdown: {exc}", flush=True)
         save()
     if report["phone"] != "passed" or report["duo"] != "passed":
         raise SystemExit("Incomplete simulator matrix")

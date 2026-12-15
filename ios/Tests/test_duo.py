@@ -1,5 +1,6 @@
 """Local checks of the evidence rules. No simulator or audio hardware is used."""
 import sys
+import subprocess
 import unittest
 import os
 from tempfile import TemporaryDirectory
@@ -19,6 +20,28 @@ class DuoChecks(unittest.TestCase):
                  w=w, h=h, angle=angle)
             for t, w, h, angle in [(5, 466, 678, 0), (10, 890, 626, 179), (15, 466, 678, 1)]
         ]
+
+    @patch.dict(os.environ, {"CM_BUILD_ID": "fixture"})
+    def test_boot_rejects_migration_failure_even_when_process_exits_zero(self):
+        failed = "Status=3, isTerminal=YES, Elapsed=01:26.\nData Migration Failed"
+        passed = "Status=4294967295, isTerminal=YES\nFinished"
+        def result(log):
+            return subprocess.CompletedProcess([], 0, stdout=log)
+        with TemporaryDirectory() as path:
+            runner = DuoRunner({"name": "iPhone Duo", "udid": "fixture", "initial_state":"Shutdown"}, Path(path))
+            with patch("duo_runner.subprocess.run", side_effect=[result(failed),result(""),result(passed)]) as run:
+                runner.boot()
+                self.assertEqual([call.args[0][2] for call in run.call_args_list],
+                                 ["bootstatus", "shutdown", "bootstatus"])
+                self.assertTrue(all(call.args[0][3] == "fixture" for call in run.call_args_list))
+            with patch("duo_runner.subprocess.run", side_effect=[result(failed),result(""),result(failed)]):
+                with self.assertRaisesRegex(ValueError, "migration"):
+                    runner.boot()
+            existing = DuoRunner({"name":"iPhone Duo", "udid":"existing", "initial_state":"Booted"}, Path(path))
+            with patch("duo_runner.subprocess.run", return_value=result(failed)) as run:
+                with self.assertRaisesRegex(ValueError, "migration"):
+                    existing.boot()
+                run.assert_called_once()
 
     def test_closed_open_closed_normal_play(self):
         verify_cycle(1, self.samples)

@@ -1,5 +1,7 @@
 """Offline tests of the simulator selection and the evidence gates, no xcodebuild."""
 import hashlib
+import subprocess
+from unittest.mock import patch
 import json
 import plistlib
 import sys
@@ -8,6 +10,7 @@ from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts"))
+import simulator_ci as ci
 from simulator_ci import destinations, validate_summary, verify_app
 
 
@@ -72,6 +75,20 @@ class SimulatorChecks(unittest.TestCase):
             (web / "25.mp3").write_bytes(b"changed")
             with self.assertRaises(ValueError):
                 verify_app(app)
+
+    def test_failed_xctest_keeps_diagnostics_but_cannot_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "phone.xcresult").mkdir()
+            failed = subprocess.CompletedProcess(["xcodebuild"], 65)
+            summary = dict(result="Failed", passedTests=0, failedTests=2, totalTestCount=2,
+                           testFailures=[dict(failureText="Missing mode Tour")])
+            with patch.object(ci, "DERIVED", base), patch.object(ci, "EVIDENCE", base), \
+                    patch.object(ci.subprocess, "run", return_value=failed), \
+                    patch.object(ci, "output", return_value=json.dumps(summary)):
+                with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                    ci.test_on(["xcodebuild"], "phone", {"udid": "fixture"})
+                self.assertEqual(json.loads((base / "phone-summary.json").read_text()), summary)
 
     def test_partial_or_skipped_ui_tests_do_not_pass(self):
         success = dict(result="Passed", passedTests=2, failedTests=0, skippedTests=0, totalTestCount=2)
