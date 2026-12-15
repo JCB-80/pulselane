@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { addMesh, HOME, HORIZON } from './DeckView';
-import { railScale, railReach, RELEASE_DEPTH, type RailTimeline } from './StageRig';
+import { STAIR_SCALE, railScale, railReach, RELEASE_DEPTH, type RailTimeline } from './StageRig';
 import type { RailEqId } from '../config/gameConfig';
 
 const vertexShader=`
@@ -16,7 +16,7 @@ const fragmentShader=`
 varying vec3 deck;
 uniform sampler2D venue;
 uniform vec3 heights,releasePower,keyGlow;
-uniform float home,disc,time,phase,preset,fever,solid;
+uniform float startScale,home,disc,time,phase,preset,fever,solid;
 float band(float d,float w) {
   float aa=max(.0006,fwidth(d)*.6);
   return 1.-smoothstep(w-aa,w+aa,abs(d));
@@ -53,7 +53,7 @@ void main() {
   col+=vec3(.072,.078,.095)*band(tick-.51,.004)*smoothstep(.34,.62,u);
   // One continuous equalizer extrusion for each lane, ending precisely at release.
   if(solid<.5 && u<=tip && d<.39) {
-    float along=u/max(tip,.001);
+    float along=(u-startScale)/max(tip-startScale,.001);
     vec3 tint=ink;
     if(preset>3.5)tint=.58+.42*cos(vec3(.0,2.094,4.188)+lane*2.+along*3.+time*.88);
     else if(preset>2.5)tint=mix(ink,vec3(1.,.56,.19),.44);
@@ -86,7 +86,7 @@ export class GlassTrack {
   readonly map=new T.Texture();
   private readonly uniforms={
     venue:{value:this.map},heights:{value:new T.Vector3()},releasePower:{value:new T.Vector3()},
-    keyGlow:{value:new T.Vector3()},home:{value:HOME},disc:{value:.32},time:{value:0},
+    keyGlow:{value:new T.Vector3()},home:{value:HOME},startScale:{value:STAIR_SCALE},disc:{value:.32},time:{value:0},
     solid:{value:0},phase:{value:0},preset:{value:0},fever:{value:0},
   };
   private readonly bed:T.Mesh;
@@ -130,7 +130,7 @@ export class GlassTrack {
     const exit=railScale(RELEASE_DEPTH);
     for(let i=0;i<3;i++) {
       const power=(bands[3*i]+bands[3*i+1])*.5;
-      u.heights.value.setComponent(i,exit*railReach(rig.stroke[i],power,reduced));
+      u.heights.value.setComponent(i,STAIR_SCALE+(exit-STAIR_SCALE)*railReach(rig.stroke[i],power,reduced));
       u.releasePower.value.setComponent(i,reduced?0:rig.launch[i]);
     }
     return u.heights.value;

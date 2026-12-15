@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { ConcertLasers } from './ConcertLasers';
 import type { SekaiRenderState } from './SekaiStageRenderer';
 import { beamTexture, bloomTexture, frameCamera, HOME } from './DeckView';
 import { STACK_DEPTH, StageWings } from './StageWings';
@@ -9,7 +10,7 @@ import type { StageDecorId } from '../config/gameConfig';
 import { StellarWings } from './StellarWings';
 import { FrontRow } from './FrontRow';
 import { OrbFire } from './OrbFire';
-import { STRIKE_HALF_WIDTH, STRIKE_Y, type RailTimeline } from './StageRig';
+import { opticalHorizon, STRIKE_HALF_WIDTH, STRIKE_Y, type RailTimeline } from './StageRig';
 
 export class ConcertDeck {
   private readonly scene=new T.Scene();
@@ -27,6 +28,7 @@ export class ConcertDeck {
   private readonly rack=new NoteRack(this.scene,this.bloom);
   private readonly back=new T.DirectionalLight(0xffc792,2.6);
   private shaderFailure=false;
+  private lasers?:ConcertLasers;
   private horizon=-1;
   private width=0;
   private height=0;
@@ -94,7 +96,7 @@ export class ConcertDeck {
 
   draw(ctx:CanvasRenderingContext2D,w:number,h:number,dpr:number,origin:number,
       backdrop:HTMLCanvasElement,st:SekaiRenderState,rig:RailTimeline,flash:number,lanes:readonly number[],
-      bands:Float32Array,set:StageDecorId|undefined,reduced:boolean,show:BeamFrame,radius=w*.122):boolean {
+      bands:Float32Array,set:StageDecorId|undefined,reduced:boolean,show:BeamFrame,radius:number,discCenter:number):boolean {
     if(!this.available)return false;
     if(this.width!==w || this.height!==h || this.horizon!==origin){
       this.width=w; this.height=h; this.horizon=origin;
@@ -102,6 +104,7 @@ export class ConcertDeck {
       this.renderer.setSize(w,h,false);
       frameCamera(this.camera,w,h,origin);
     }
+    const lens=opticalHorizon(h,origin);
     const warm=set==='golden_organ'||set==='sunset_sails'||(!set&&st.stageNo<=20);
     const red=st.stageNo>20;
     this.back.color.setHex(warm?0xffc688:red?0xff4934:0x68adff);
@@ -109,18 +112,24 @@ export class ConcertDeck {
     const decor=st.equippedDecors;
     this.wings.update(st.beat,st.spectrum??bands,flash,warm,red,decor.includes('woofer_speaker'),
         decor.includes('laser_grid'),decor.includes('club_spotlights'),reduced);
+    if(decor.includes('laser_grid') && !st.isLobby){
+      this.lasers ??= new ConcertLasers(this.scene);
+      this.lasers.mesh.visible=true;
+      this.lasers.update(this.camera,w,h,origin,discCenter,radius,st.beat,(st.spectrum??bands)[0],reduced,(st.bpm??120)*st.playbackRate);
+    }else if(this.lasers) this.lasers.mesh.visible=false;
     const heights=this.track.update(backdrop,set??(red?'eclipse':'sunset'),this.camera,origin/h,rig,bands,
       st.railEq??'eq_neon',st.beat,lanes,reduced,st.feverActive,!!st.performancePack);
     if(st.performancePack) {
       this.rig3D??=new PerformanceRig(this.scene,this.track.map,this.bloom);
       this.rig3D.update(st.performancePack,st.beat,heights,rig.launch,st.heldLanes,show,this.camera.position.y,reduced);
     } else if(this.rig3D) this.rig3D.root.visible=false;
-    // The optical horizon is tangent to the bottom of the disc. Project
-    // the two actual image measurements into the same space as the deck.
-    this.disc.visible=!st.isLobby && st.notes.length>0;
+    // The camera looks at the steps. The orb, fire and wings stay at the
+    // separate screen-space centre of the circular display above the stairs.
+    this.disc.visible=!st.isLobby && radius>0 && st.notes.length>0;
     if(this.disc.visible) {
-      const depth=13, unit=depth*radius/(w*STRIKE_HALF_WIDTH/1.5*HOME);
-      this.disc.position.set(0,this.camera.position.y+unit,-depth);
+      const depth=13, unitsPerPixel=depth/(w*STRIKE_HALF_WIDTH/1.5*HOME);
+      const unit=radius*unitsPerPixel;
+      this.disc.position.set(0,this.camera.position.y+(lens-discCenter)*unitsPerPixel,-depth);
       this.disc.scale.setScalar(unit);
       const low=st.spectrum??bands;
       const bass=.72*low[0]+.28*low[1];
@@ -143,12 +152,12 @@ export class ConcertDeck {
         this.scene.add(this.crowd.root);
       }
       this.crowd.root.visible=true;
-      this.crowd.update(w,h,origin,this.camera.position.y,st.beat,(st.spectrum??bands)[0],reduced);
+      this.crowd.update(w,h,lens,this.camera.position.y,st.beat,(st.spectrum??bands)[0],reduced);
     }else if(this.crowd)this.crowd.root.visible=false;
     this.rack.update(st,rig,lanes,reduced);
     this.renderer.render(this.scene,this.camera);
     if(this.shaderFailure)return false;
-    if(decor.includes('woofer_speaker'))this.ground(ctx,w,h,origin);
+    if(decor.includes('woofer_speaker'))this.ground(ctx,w,h,lens);
     ctx.drawImage(this.renderer.domElement,0,0,w,h);
     return true;
   }

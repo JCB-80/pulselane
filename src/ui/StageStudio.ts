@@ -1,7 +1,7 @@
 import { STAGE_DECORS, stageDecorFor, type StageDecorId, type StageDecorSpec, type RailEqId, type TrackSpec } from '../config/gameConfig';
 import type { PlayerSaveData } from '../services/OfflineStorage';
 import { pick, locDecor } from '../i18n/i18n';
-import { drawRailEq, drawEqImpact } from '../render/StageRig';
+import { STAIR_SCALE, drawRailEq, drawEqImpact } from '../render/StageRig';
 import { paintVenue, venueArt } from '../render/StageSets';
 
 const colors = ['#32deff', '#fc68bd','#ffbf44'];
@@ -24,35 +24,36 @@ export function previewRig(canvas: HTMLCanvasElement, eq: RailEqId, bpm: number,
     const b=age%1;
     const lane=Math.floor(age)%3;
     for(let k=0;k<8;k++)bands[k]=.47+.28*Math.cos(k*1.35+age*5)+Math.exp(-b*4)*.4;
-    const horizon=decor?103:9;
     const width=decor?130:225;
     const height=decor?12:40;
     const end=decor?140:113;
     c.setTransform(2,0,0,2,0,0);
     c.clearRect(0,0,360,146);
     c.fillStyle=decor?'#07091d44':'#070b20a6';c.fillRect(0,0,360,146);
-    if (decor) paintVenue(c,decor,360,146,true);
+    const plate = decor && paintVenue(c,decor,360,146,true);
+    const horizon = plate ? plate.stairs : (decor ? 103 : 9);
+    const startWidth = decor ? width*1.28*STAIR_SCALE : width;
+    const widthAt = (pos:number) => startWidth + (width*1.28-startWidth)*pos/(end-horizon);
     const pulses=[0,0,0];
     const stroke=[.32,.32,.32];
     pulses[lane]=Math.max(0,1-4*b);
     stroke[lane]+=.68*pulses[lane]**2;
     const approach=Math.max(0, (b-.68)/.32);
     stroke[(lane+1)%3]+=.68*approach**2;
-    drawRailEq(c,eq,180,horizon,width,height,bands,stroke,age,still,
-      width*(1+.28*height/(end-horizon)),pulses);
+    drawRailEq(c,eq,180,horizon,startWidth,height,bands,stroke,age,still,widthAt(height),pulses);
     for(let i=0;i<3;i++){
-      const dx=(i-1)*width/3;
-      const x=180+dx*1.28;
+      const dx=(i-1)*startWidth/3;
+      const x=180+(i-1)*width*1.28/3;
       const col=colors[i];
       c.fillStyle=col+'26';
-      c.beginPath();c.moveTo(180+dx-width*.15,horizon);c.lineTo(180+dx+width*.15,horizon);
+      c.beginPath();c.moveTo(180+dx-startWidth*.15,horizon);c.lineTo(180+dx+startWidth*.15,horizon);
       c.lineTo(x+width*.197,end);c.lineTo(x-width*.197,end);c.fill();
       c.fillStyle=col;c.fillRect(x-width*.19,end,width*.38,2);
       if(!decor && !still && i===(lane+2)%3)drawEqImpact(c,eq,x,end,width*.38,1-b,i);
       if(i!==lane)continue;
       const pos = height + (end-horizon-height)*(still ? .64 : b);
-      const scale = 1+.28*pos/(end-horizon);
-      const w=width*.26*scale, tx=180+dx*scale;
+      const span=widthAt(pos);
+      const w=span*.26, tx=180+(i-1)*span/3;
       c.beginPath();c.roundRect(tx-w/2,horizon+pos-3,w,6,2);c.fill();
       c.strokeStyle='#fff';c.lineWidth=1;c.stroke();
     }

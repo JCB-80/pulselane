@@ -52,9 +52,19 @@ const {PerformanceRig}=require('../src/render/PerformanceRig.ts');
 const {NoteRack}=require('../src/render/NoteRack.ts');
 const {BeamShow}=require('../src/render/LightPillars.ts');
 const {railScale,RELEASE_DEPTH,RailTimeline}=require('../src/render/StageRig.ts');
-const {frameCamera,HOME}=require('../src/render/DeckView.ts');
+const {frameCamera,HOME,HORIZON}=require('../src/render/DeckView.ts');
 const {steadyGrid}=require('../src/gameplay/SekaiChart.ts');
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.2,600);
+const {arenaPlate}=require('../src/render/StageSets.ts');
+for(const [w,h] of [[375,667],[447,678],[413,626],[430,932]]){
+  const plate=arenaPlate(w,h,true),landing=plate.stairs;
+  frameCamera(camera,w,h,landing);
+  for(const x of [-1.5,0,1.5]){
+    const p=new T.Vector3(x,0,-HORIZON).project(camera);
+    assert(p.z<1 && Math.abs(p.x*w/2-x/1.5*18.9*w/447)<.01 && Math.abs((1-p.y)*h/2-landing)<.5,
+      'WebGL track and EQ must start at the stair landing, including the last visible triangle');
+  }
+}
 const track=new GlassTrack(scene),bloom=new T.Texture();
 const packs=new PerformanceRig(scene,track.map,bloom),rack=new NoteRack(scene,bloom);
 const geom=packs.root.children;

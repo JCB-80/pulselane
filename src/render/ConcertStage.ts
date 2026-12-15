@@ -1,5 +1,5 @@
 import type { StageDecorId } from '../config/gameConfig';
-import { paintVenue, venueArt } from './StageSets';
+import { arenaPlate, paintVenue, venueArt } from './StageSets';
 
 /** Static scenery is cached on resize. Only the light and contact passes change with the music. */
 export class ConcertStage {
@@ -13,12 +13,12 @@ export class ConcertStage {
   private height = 0;
   private dpr = 1;
   private sunY = 0;
+  private sunRadius = 0;
+  private stairY = 0;
+  get railOrigin():number {return this.stairY || this.height * .365;}
   get backdrop() {return this.plate;}
   get discCenter():number {return this.sunY || this.height*.264;}
-  get discRadius():number {
-    return this.activeSet ? Math.max(this.width,this.height*.52)*(this.activeSet==='eclipse_corona' ? .114 : .10)
-      : Math.max(this.width,this.height*.485)*.122;
-  }
+  get discRadius():number {return this.sunRadius;}
   private ready = false;
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -46,15 +46,14 @@ export class ConcertStage {
     this.plate.height = Math.round(h * dpr);
     const c = this.plate.getContext('2d', { alpha: false })!;
     c.scale(dpr, dpr);
-    const iw = Math.max(w, h * .485);
-    const ih = iw * this.image.naturalHeight / this.image.naturalWidth;
-    // Pin the stage lip to the lane horizon without stretching the circular LED screen.
-    const y = .365 * h - .414 * ih;
-    this.sunY = y + .30 * ih;
+    const plate = arenaPlate(w, h, this.image === this.eclipse);
     c.fillStyle = '#071127';
     c.fillRect(0, 0, w, h);
-    c.drawImage(this.image, (w - iw) * .5, y, iw, ih);
-    if (this.activeSet) this.sunY = paintVenue(c, this.activeSet, w, h);
+    c.drawImage(this.image, (w - plate.width) * .5, plate.top, plate.width, plate.height);
+    const scene = (this.activeSet && paintVenue(c, this.activeSet, w, h)) || plate;
+    this.sunY = scene.center;
+    this.sunRadius = scene.radius;
+    this.stairY = scene.stairs;
     const fade = c.createLinearGradient(0, 0, 0, h);
     fade.addColorStop(0, '#020819ed');
     fade.addColorStop(.15, '#050823a6');
@@ -101,7 +100,7 @@ export class ConcertStage {
       for (let i = 0; i < 11; i++) {
         const d = i / 10;
         const depth = (1 - d) / (1 + d * 1.6);
-        const start=this.discCenter+this.discRadius;
+        const start=this.railOrigin;
         const u=.083+.886*depth;
         const x = w * (.5 + side * (.013 + .493*u));
         const y = start+(.805*h-start)*u;

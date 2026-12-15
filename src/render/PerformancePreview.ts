@@ -86,8 +86,8 @@ export class PerformancePreview {
     this.stage.draw(c,pulse,.42,pulse,false,'#3ecbff','#b688ff',track.stageNo>20,set);
     // Reduced-motion shoppers see one still of the full design. The stage
     // itself suppresses the spin and flying pieces for this preference.
-    const drew=this.deck.draw(c,360,444,1.5,this.stage.discCenter+this.stage.discRadius,this.stage.backdrop,
-      frame,score.rig,pulse,this.hits,this.bands,set,false,this.show,this.stage.discRadius);
+    const drew=this.deck.draw(c,360,444,1.5,this.stage.railOrigin,this.stage.backdrop,
+      frame,score.rig,pulse,this.hits,this.bands,set,false,this.show,this.stage.discRadius,this.stage.discCenter);
     if(canvas.dataset.ready!==String(drew)) {
       canvas.dataset.ready=String(drew);
       canvas.dispatchEvent(new Event('packframe'));

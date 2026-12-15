@@ -1,3 +1,4 @@
+import { drawLaserFan } from './ConcertLasers';
 import { TouringStack } from './TouringStack';
 import { PerformancePreview, type PackPreview } from './PerformancePreview';
 import { ConcertDeck } from './ConcertDeck';
@@ -209,7 +210,7 @@ export class SekaiStageRenderer {
   }
 
   private projectDepth(depth:number) {
-    return projectRail(this.width,this.height,this.stage.discCenter,this.stage.discRadius,depth);
+    return projectRail(this.width,this.height,this.stage.railOrigin,depth);
   }
 
   private laneSpanAt(depth: number, lane: 0 | 1 | 2): { x0: number; x1: number; cx: number; y: number; scale: number } {
@@ -374,24 +375,9 @@ export class SekaiStageRenderer {
       ctx.restore();
     }
 
-    if (hasDecor('laser_grid')) {
-      ctx.save();
-      ctx.globalCompositeOperation='screen';
-      const warm=set==='golden_organ'||set==='sunset_sails';
-      for(const side of [-1,1]) {
-        const x=w*(.5+side*.395), y=this.stage.discCenter+h*.12;
-        const tint=warm?'#ffcf88':side<0?'#72caff':'#ffa5d0';
-        const line=ctx.createLinearGradient(0,y,0,h*.118);
-        line.addColorStop(0,'#fffeec');line.addColorStop(.18,tint);
-        line.addColorStop(1,tint+'00');
-        ctx.strokeStyle=line;ctx.lineWidth=Math.max(.75,w/480);
-        for(let i=0;i<5;i++) {
-          const reach=.35-.08*i+.056*Math.cos(barPhase*.26+side);
-          ctx.globalAlpha=.37+.36*pulse;
-          ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(w*(.5+side*reach),h*.118);ctx.stroke();
-        }
-      }
-      ctx.restore();
+    if (hasDecor('laser_grid') && !this.deck?.available && !st.isLobby) {
+      drawLaserFan(ctx,w,h,this.stage.railOrigin,this.stage.discCenter,this.stage.discRadius,
+        st.beat,this.spectrum[0],this.reduced.matches,(st.bpm??120)*st.playbackRate);
     }
 
     // Recessed lamps follow the perspective of the audience balconies.
@@ -595,8 +581,8 @@ export class SekaiStageRenderer {
     if (!this.reduced.matches && !st.isLobby) {
       drawSideLights(ctx, w, h, this.beamShow.tier, this.beamShow.rig, hexToCss(st.accentHex), st.beat);
     }
-    const drawn3D=this.deck?.draw(ctx,w,h,this.dpr,this.stage.discCenter+this.stage.discRadius,
-      this.stage.backdrop,st,timeline,this.beatPulse,this.laneFlash,this.spectrum,set,this.reduced.matches,this.beamShow,this.stage.discRadius);
+    const drawn3D=this.deck?.draw(ctx,w,h,this.dpr,this.stage.railOrigin,
+      this.stage.backdrop,st,timeline,this.beatPulse,this.laneFlash,this.spectrum,set,this.reduced.matches,this.beamShow,this.stage.discRadius,this.stage.discCenter);
     const activePack=drawn3D && st.performancePack || '';
     if(this.canvas.dataset.performancePack!==activePack)this.canvas.dataset.performancePack=activePack;
     const backend=drawn3D?'webgl2':'canvas2d';

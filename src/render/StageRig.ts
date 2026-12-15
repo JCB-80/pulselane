@@ -63,17 +63,22 @@ export const RELEASE_DEPTH = .59;
 export const STRIKE_Y = .805;
 export const STRIKE_HALF_WIDTH = .465;
 
+// The approved 447px frame had a 54px rail entrance. Narrow only that
+// end by 30%, keeping three distinct lanes and the original strike targets.
+export const STAIR_SCALE = (54 * .70 / 447) / (2 * STRIKE_HALF_WIDTH);
+export const opticalHorizon = (h:number,stairs:number) =>
+  (stairs - STRIKE_Y * h * STAIR_SCALE) / (1 - STAIR_SCALE);
+
 export function railScale(depth:number) {
   const z=Math.min(1,Math.max(0,depth));
-  return (1-z)/(1+.95*z);
+  return STAIR_SCALE + (1-STAIR_SCALE)*(1-z)/(1+1.9*z);
 }
 
-/** A single pinhole projection for the disc, three pistons, notes and keys. */
-export function projectRail(w:number,h:number,discY:number,radius:number,depth:number) {
+/** The three EQ strokes, notes and keys share the stair landing as their upper edge. */
+export function projectRail(w:number,h:number,stairY:number,depth:number) {
   if (depth<=0) return { y:STRIKE_Y*h,halfW:STRIKE_HALF_WIDTH*w,scale:1 };
   const u=railScale(depth);
-  const y0=discY+radius;
-  return {y:y0+(STRIKE_Y*h-y0)*u,halfW:STRIKE_HALF_WIDTH*w*u,scale:u};
+  return {y:stairY+(STRIKE_Y*h-stairY)*((u-STAIR_SCALE)/(1-STAIR_SCALE)),halfW:STRIKE_HALF_WIDTH*w*u,scale:u};
 }
 
 /** Keep the launch cue in reduced motion mode. Only the travel and bloom are reduced. */

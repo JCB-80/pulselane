@@ -12,11 +12,12 @@ const {StageWings}=require('../src/render/StageWings.ts');
 const camera=new T.PerspectiveCamera(60,1,.2,600);
 const near=(a,b)=>assert(Math.abs(a-b)<1e-5,a+' != '+b);
 for(const [w,h] of [[320,568],[390,844],[416,740],[430,932]]){
-  for(const frac of [.10,.114,.122]){
-    const r=w*frac,center=.264*h;
-    frameCamera(camera,w,h,center+r);
-    for(const depth of [RELEASE_DEPTH,.4,.1,0,-.08]){
-      const expected=projectRail(w,h,center,r,depth);
+  const {arenaPlate,venuePlate}=require('../src/render/StageSets.ts');
+  for(const {stairs} of [arenaPlate(w,h,false),arenaPlate(w,h,true),
+    venuePlate('sunset_sails',w,h),venuePlate('eclipse_corona',w,h)]){
+    frameCamera(camera,w,h,stairs);
+    for(const depth of [1,.9,RELEASE_DEPTH,.4,.1,0,-.08]){
+      const expected=projectRail(w,h,stairs,depth);
       for(const x of [-1.5,-1,0,1,1.5]){
         const v=new T.Vector3(x,0,-HOME/railScale(depth)).project(camera);
         near((1+v.x)*w/2,w/2+x*expected.halfW/1.5);

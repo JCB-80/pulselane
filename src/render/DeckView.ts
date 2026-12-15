@@ -1,13 +1,14 @@
 import * as T from 'three';
-import { STRIKE_HALF_WIDTH, STRIKE_Y } from './StageRig';
+import { STAIR_SCALE, opticalHorizon, STRIKE_HALF_WIDTH, STRIKE_Y } from './StageRig';
 
 export const HOME = 5.6;
-export const HORIZON = 540;
+// End the physical deck on the visible landing, before the virtual horizon.
+export const HORIZON = HOME / STAIR_SCALE;
 
-/** Width of a key = 1 world unit. Shift the optical centre, never tilt the
- * camera. The vanishing point stays tangent to the disc on every aspect ratio. */
-export function frameCamera(camera:T.PerspectiveCamera, w:number,h:number,horizon:number) {
+export function frameCamera(camera:T.PerspectiveCamera, w:number,h:number,stairs:number) {
+  const horizon=opticalHorizon(h,stairs);
   const pixels=w*STRIKE_HALF_WIDTH/1.5;
+  camera.far = Math.max(camera.far,HORIZON + 100);
   camera.fov=T.MathUtils.radToDeg(2*Math.atan(h/(2*pixels*HOME)));
   camera.position.set(0,(STRIKE_Y*h-horizon)/pixels,0);
   camera.setViewOffset(w,h,0,h*.5-horizon,w,h);
