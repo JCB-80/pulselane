@@ -74,3 +74,29 @@ assert(notes.buyOrEquipNoteSkin('star_jewel',450).ok);
 assert.equal(notes.getSave().gems,150);
 assert.equal(new OfflineStorage().getSave().equippedNoteSkin,'star_jewel');
 console.log('Note skins use the catalog price and persist once, with no debit on a failed save.');
+
+const wings=['stellar_wings','phoenix_wings','prism_wings','eclipse_wings'];
+saved=JSON.stringify({ ...before,gems:4000 });
+const wardrobe=new OfflineStorage();
+let coins=4000;
+for(const id of wings){
+  const price=HIT_EFFECT_CATALOG.find(x=>x.id===id)?.priceGems;
+  assert(price>0,'missing wing price '+id);
+  assert(!wardrobe.buyOrEquipHitEffect(id,0).ok,'price cannot be forged');
+  assert(buy(id,wardrobe).ok);
+  coins-=price;
+  assert.equal(wardrobe.getSave().gems,coins);
+  assert.equal(wardrobe.getSave().equippedHitEffect,id);
+}
+const again=new OfflineStorage();
+for(const id of wings){
+  assert(buy(id,again).ok);
+  assert.equal(again.getSave().unlockedHitEffects.filter(k=>k===id).length,1);
+}
+assert.equal(again.getSave().gems,coins);
+saved=JSON.stringify(before);
+const restoredWings=new OfflineStorage();
+assert(restoredWings.restoreServerCosmetics([...wings,...wings]));
+assert(wings.every(id=>restoredWings.getSave().unlockedHitEffects.includes(id)));
+assert.equal(restoredWings.getSave().gems,before.gems);
+console.log('4 wings: catalogue price, unique purchase, free switching, restoration');

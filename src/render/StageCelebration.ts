@@ -1,4 +1,4 @@
-import type { HitEffectId } from '../config/gameConfig';
+import { isWingEffect, type HitEffectId } from '../config/gameConfig.ts';
 import type { SekaiJudgeGrade } from '../gameplay/SekaiChart';
 
 type Pen = CanvasRenderingContext2D;
@@ -41,7 +41,7 @@ export class StageCelebration {
 
 const paints: Record<HitEffectId, string> = {
   neon_ring: '#63e8ff', diamond_shard: '#46c8ff', gold_fireworks: '#ffad32',
-  holo_shockwave: '#c28aff', stellar_wings: '#ff7da4',
+  holo_shockwave: '#c28aff', stellar_wings: '#ffd589', phoenix_wings:'#ff652a', prism_wings:'#75ddff', eclipse_wings:'#ff356b',
 };
 
 function glint(c: Pen, x: number, y: number, size: number, tint: string): void {
@@ -196,9 +196,9 @@ export function drawCelebration(c: Pen, id: HitEffectId, level: Level, progress:
     c.lineCap = 'round';
     if (id === 'gold_fireworks') fireworks(c, p, level, side);
     else if (id === 'holo_shockwave') orbits(c, p, level);
-    else if (id === 'stellar_wings' || id === 'diamond_shard') {
+    else if (isWingEffect(id) || id === 'diamond_shard') {
       c.globalCompositeOperation = 'source-over';
-      if (id === 'stellar_wings') wing(c, p, level);
+      if (isWingEffect(id)) wing(c, p, level);
       else crystals(c, p, level);
     } else {
       c.strokeStyle = color;

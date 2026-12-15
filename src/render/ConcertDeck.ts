@@ -6,7 +6,7 @@ import { STACK_DEPTH, StageWings } from './StageWings';
 import { GlassTrack } from './GlassTrack';
 import { PerformanceRig, type BeamFrame } from './PerformanceRig';
 import { NoteRack } from './NoteRack';
-import type { StageDecorId } from '../config/gameConfig';
+import { isWingEffect, type WingId, type StageDecorId } from '../config/gameConfig.ts';
 import { StellarWings } from './StellarWings';
 import { FrontRow } from './FrontRow';
 import { OrbFire } from './OrbFire';
@@ -24,6 +24,8 @@ export class ConcertDeck {
   private readonly disc=new T.Group();
   private readonly fire=new OrbFire();
   private feathers?:StellarWings;
+  private readonly flights=new Map<WingId,StellarWings>();
+  wingStatus(id:WingId){return this.flights.get(id)?.status??'loading'}
   private crowd?:FrontRow;
   private readonly rack=new NoteRack(this.scene,this.bloom);
   private readonly back=new T.DirectionalLight(0xffc792,2.6);
@@ -136,10 +138,15 @@ export class ConcertDeck {
       const strength=Math.max(flash,show.energy(0),show.energy(1),show.energy(2));
       const level=show.tier/5;
       this.fire.update(st.beat,st.songTimeSec,bass,level,strength,reduced,st.songProgress??0,w*.5/radius);
-      if(st.hitEffect==='stellar_wings'){
-        if(!this.feathers){
-          this.feathers=new StellarWings(this.track.map);
-          this.disc.add(this.feathers.root);
+      if(isWingEffect(st.hitEffect)){
+        if(this.feathers?.id!==st.hitEffect){
+          if(this.feathers)this.feathers.root.visible=false;
+          this.feathers=this.flights.get(st.hitEffect);
+          if(!this.feathers){
+            this.feathers=new StellarWings(this.track.map,st.hitEffect);
+            this.flights.set(st.hitEffect,this.feathers);
+            this.disc.add(this.feathers.root);
+          }
         }
         this.feathers.root.visible=true;
         const span=Math.min(2.63,w*.456/radius-1);

@@ -1,4 +1,6 @@
 import * as T from 'three';
+import type {WingId} from '../config/gameConfig';
+import { WingFlight,flightData } from './WingFlight';
 
 // Elliptical sections taper into a swept tip. The crown along the shaft,
 // trailing edge and camber are real geometry, including the reverse side.
@@ -89,7 +91,16 @@ export class StellarWings {
   private readonly pose=new T.Object3D();
   private readonly material:T.ShaderMaterial;
 
-  constructor(map:T.Texture) {
+  private flight?:WingFlight;
+  private readonly venue:T.Texture;
+
+  readonly id:WingId;
+  private failed=false;
+  get status(){return this.flight?'ready':this.failed?'error':'loading'}
+
+  constructor(map:T.Texture,id:WingId='stellar_wings') {
+    this.id=id;
+    this.venue=map;
     const feather=flightFeather();
     this.material=nacre(map);
     this.pair=[-1,1].map(side=>{
@@ -101,9 +112,27 @@ export class StellarWings {
       this.root.add(mesh);
       return mesh;
     });
+    if(typeof window!=='undefined') {
+      void flightData(id).then(data=>this.attachFlight(data)).catch(()=>{
+        this.failed=true;
+        // The existing articulated feathers remain usable on a missing/corrupt asset.
+      });
+    }
+  }
+
+  async attachFlight(data:ArrayBuffer){
+    const flight=await WingFlight.decode(data,this.venue,this.id);
+    if(this.flight)return;
+    this.flight=flight;
+    this.root.add(flight.scene);
+    for(const mesh of this.pair)mesh.visible=false;
   }
 
   update(beat:number,tier:number,hit:number,span:number,prism:boolean,reduced:boolean){
+    if(this.flight){
+      this.flight.update(beat,tier,hit,span,prism,reduced);
+      return;
+    }
     const time=reduced?0:beat;
     const lift=reduced?0:hit;
     const level=reduced?.6:tier;

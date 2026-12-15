@@ -2,6 +2,8 @@ import {
   BUILTIN_TRACKS,
   GAME_CONFIG,
   NOTE_SKINS,
+  HIT_EFFECT_CATALOG,
+  isWingEffect,
   SEASON_PASS_TIERS,
   STAGE_DECORS,
   RAIL_EQS,
@@ -331,9 +333,11 @@ export class OfflineStorage {
   }
 
   buyOrEquipHitEffect(id: HitEffectId, priceGems: number): { ok: boolean; msg: string } {
+    const item=HIT_EFFECT_CATALOG.find(effect=>effect.id===id);
     const items = this.data.unlockedHitEffects;
     const owned = items.includes(id);
-    return this.equipCosmetic(owned ? 0 : priceGems, {
+    if(!item || (!owned && priceGems!==item.priceGems))return {ok:false,msg:'히트 효과 가격을 다시 확인해 주세요.'};
+    return this.equipCosmetic(owned ? 0 : item.priceGems, {
       equippedHitEffect: id, unlockedHitEffects: owned ? items : [...items, id],
     }, owned ? '히트 이펙트를 적용했습니다!' : '히트 이펙트 구매 & 적용 완료!');
   }
@@ -367,8 +371,8 @@ export class OfflineStorage {
       change.unlockedHitSounds=[...this.data.unlockedHitSounds,'taiko_drum'];
     if(ids.includes('holo_rainbow') && !this.data.unlockedNoteSkins.includes('holo_rainbow'))
       change.unlockedNoteSkins=[...this.data.unlockedNoteSkins,'holo_rainbow'];
-    if(ids.includes('stellar_wings') && !this.data.unlockedHitEffects.includes('stellar_wings'))
-      change.unlockedHitEffects=[...this.data.unlockedHitEffects,'stellar_wings'];
+    const wings=HIT_EFFECT_CATALOG.filter(s=>isWingEffect(s.id) && ids.includes(s.id) && !this.data.unlockedHitEffects.includes(s.id));
+    if(wings.length)change.unlockedHitEffects=[...this.data.unlockedHitEffects,...wings.map(s=>s.id)];
     return !Object.keys(change).length || this.equipCosmetic(0,change,'').ok;
   }
 

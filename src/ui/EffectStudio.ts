@@ -1,7 +1,7 @@
 import { previewRig } from './StageStudio';
 import type { PackPreview } from '../render/PerformancePreview';
 import { PERFORMANCE_PACKS, RAIL_EQS, type PerformancePackId, type TrackSpec, type RailEqId } from '../config/gameConfig';
-import { HIT_EFFECT_CATALOG, BEAM_SHAPE_CATALOG, type HitEffectId, type BeamShapeId } from '../config/gameConfig';
+import { isWingEffect, HIT_EFFECT_CATALOG, BEAM_SHAPE_CATALOG, type HitEffectId, type BeamShapeId } from '../config/gameConfig';
 import { locHitEffect, locBeamShape, pick } from '../i18n/i18n';
 import { drawCelebration } from '../render/StageCelebration';
 import { BEAM_STEPS, beamTier, drawPillar, drawSideLights } from '../render/LightPillars';
@@ -12,7 +12,10 @@ const labels: Record<HitEffectId, string> = {
   diamond_shard: pick('결정', 'Ice', '結晶'),
   gold_fireworks: pick('불꽃', 'Gold', '花火'),
   holo_shockwave: pick('홀로', 'Holo', '虹'),
-  stellar_wings: pick('날개', 'Wings', '翼'),
+  stellar_wings: pick('별빛', 'Star', '星明かり'),
+  phoenix_wings: pick('불사조', 'Phoenix', '不死鳥'),
+  prism_wings: pick('프리즘', 'Prism', 'プリズム'),
+  eclipse_wings: pick('일식', 'Eclipse', '日食'),
 };
 
 /** Audition the same lighting pass used on stage. No gameplay, audio, or account writes. */
@@ -135,7 +138,7 @@ export function mountEffectStudio(
     owned: () => save.unlockedHitEffects.includes(spec.id),
     equip: () => apply(spec.id),
     show: (canvas: HTMLCanvasElement) => {
-      if(spec.id==='stellar_wings' && previewPack(canvas,spec.id,track,combo))return;
+      if(isWingEffect(spec.id))return previewPack(canvas,spec.id,track,combo);
       preview(canvas,spec.id);
     },
   }));
@@ -201,6 +204,7 @@ function mountPanel(root: HTMLElement, save: PlayerSaveData, options: PreviewIte
   pillars: boolean, rail: boolean, pack: boolean, combo: number, setCombo: (n: number) => void): void {
   let current = options.find(e => e.equipped()) ?? options[0];
   root.classList.toggle('nb-pack-panel',pack);
+  root.classList.toggle('nb-hit-panel',!pack && !rail && !pillars);
   const equip = pick('장착', 'Equip', '装備');
   const showing = pick('장착 중', 'Equipped', '装備中');
   const again = pick('다시 보기', 'Replay', '再生');
@@ -226,12 +230,12 @@ function mountPanel(root: HTMLElement, save: PlayerSaveData, options: PreviewIte
     canvas.width = pack ? 540 : 720;
     canvas.height = pack ? 450 : 292;
     stage.replaceChildren(canvas);
-    if (pack) {
+    if (pack || isWingEffect(current.id)) {
       const action=offer.querySelector<HTMLButtonElement>('button')!;
       const changed=()=>{
         if (!canvas.isConnected) return;
         const ready=canvas.dataset.ready==='true';
-        action.disabled=!ready && !current.equipped();
+        action.disabled=!ready || (!pack && current.equipped());
         stage.classList.toggle('nb-no-webgl',!ready);
         if(!ready) {
           delete action.dataset.confirm;
@@ -243,10 +247,14 @@ function mountPanel(root: HTMLElement, save: PlayerSaveData, options: PreviewIte
           select(current);
         }
       };
-      action.disabled=!current.equipped();
+      action.disabled=true;
       canvas.addEventListener('packframe',changed);
       if (!current.show(canvas)) changed();
-    } else current.show(canvas);
+    } else {
+      delete stage.dataset.notice;
+      stage.classList.remove('nb-no-webgl');
+      current.show(canvas);
+    }
   };
   function select(spec: PreviewItem, message?: string) {
     current = spec;

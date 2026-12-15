@@ -1,6 +1,6 @@
 // Run from any working directory with Node 22.18+ and FFmpeg (libmp3lame).
 import {build} from 'esbuild';
-import {BUILTIN_TRACKS as tracks} from '../../src/config/gameConfig.ts';
+import {BUILTIN_TRACKS as tracks,WING_MODELS} from '../../src/config/gameConfig.ts';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {readFileSync as read,writeFileSync as write,existsSync,copyFileSync,mkdirSync,renameSync} from 'node:fs';
@@ -27,6 +27,9 @@ for(const art of ['concert-sets','eclipse-arena','pulse-stage-lobby-v1','sunset-
 await build({
   absWorkingDir:root,entryPoints:['ios/Scripts/boot.ts'],bundle:true,format:'iife',
   target:'safari12',platform:'browser',minify:true,legalComments:'eof',charset:'utf8',
+  define:{__MADHAND_FLIGHTS__:JSON.stringify(Object.fromEntries(
+    Object.entries(WING_MODELS).map(([id,{file}])=>[id,read(join(root,'public/art',file)).toString('base64')])
+  ))},
   outfile:join(out,'madhand.js'),
   plugins:[{name:'ios-bundle',setup(b){
     b.onLoad({filter:/gameConfig\.ts$/},()=>({contents:appleConfig,loader:'ts'}));

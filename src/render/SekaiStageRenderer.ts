@@ -2,7 +2,8 @@ import { drawLaserFan } from './ConcertLasers';
 import { TouringStack } from './TouringStack';
 import { PerformancePreview, type PackPreview } from './PerformancePreview';
 import { ConcertDeck } from './ConcertDeck';
-import { stageDecorFor, type PerformancePackId, type RailEqId } from '../config/gameConfig';
+import { CanvasConcert } from './CanvasConcert';
+import { isWingEffect, stageDecorFor, type PerformancePackId, type RailEqId } from '../config/gameConfig';
 import { steadyGrid, type BeatGrid } from '../gameplay/SekaiChart';
 import { drawRailEq, drawEqImpact, projectRail, RailTimeline, RELEASE_DEPTH } from './StageRig';
 import { BeamShow, drawPillar, drawSideLights } from './LightPillars';
@@ -77,6 +78,7 @@ export class SekaiStageRenderer {
   private readonly sparks: SparkParticle[] = [];
   private readonly speakers = new TouringStack();
   private readonly deck = ConcertDeck.open();
+  private canvasConcert?:CanvasConcert;
   private preview?: PerformancePreview;
   readonly previewPerformance: PackPreview = (canvas, id, track, combo) => {
     if (!this.deck?.available) return false;
@@ -583,6 +585,8 @@ export class SekaiStageRenderer {
     }
     const drawn3D=this.deck?.draw(ctx,w,h,this.dpr,this.stage.railOrigin,
       this.stage.backdrop,st,timeline,this.beatPulse,this.laneFlash,this.spectrum,set,this.reduced.matches,this.beamShow,this.stage.discRadius,this.stage.discCenter);
+    const cpuWings=!drawn3D && !st.isLobby && (this.canvasConcert??=new CanvasConcert()).draw(ctx,w,
+      this.stage.discCenter,this.stage.discRadius,st,this.beamShow.tier/5,this.beatPulse,this.reduced.matches);
     const activePack=drawn3D && st.performancePack || '';
     if(this.canvas.dataset.performancePack!==activePack)this.canvas.dataset.performancePack=activePack;
     const backend=drawn3D?'webgl2':'canvas2d';
@@ -593,7 +597,7 @@ export class SekaiStageRenderer {
     }
     // Confine celebrations to the stage above the highway, behind the count and the grade.
     const show = this.celebration.step(st.combo, dtSec);
-    if (show && !(drawn3D && st.hitEffect === 'stellar_wings')) {
+    if (show && !cpuWings && !(drawn3D && isWingEffect(st.hitEffect))) {
       ctx.save();
       ctx.translate(w / 2, this.stage.discCenter-this.stage.discRadius*.29);
       ctx.scale(w / 360, Math.min(w / 325, h / 735));
@@ -920,7 +924,7 @@ export class SekaiStageRenderer {
       ctx.globalAlpha = alpha * 0.92;
 
       const effect = b.points && !this.reduced.matches ? st.hitEffect : 'neon_ring';
-      if (effect === 'stellar_wings') {
+      if (isWingEffect(effect)) {
         drawWingHit(ctx, sp.cx, sp.y, sp.x1 - sp.x0, p);
       } else if (effect === 'diamond_shard') {
         // 💎 8-way faceted diamond crystal shard burst

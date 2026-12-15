@@ -1,4 +1,4 @@
-import { stageDecorFor, type PerformancePackId, type TrackSpec } from '../config/gameConfig';
+import { isWingEffect, type WingId, stageDecorFor, type PerformancePackId, type TrackSpec } from '../config/gameConfig';
 import { steadyGrid, type SekaiNote } from '../gameplay/SekaiChart';
 import type { ConcertDeck } from './ConcertDeck';
 import { ConcertStage } from './ConcertStage';
@@ -6,7 +6,7 @@ import { beamTier } from './LightPillars';
 import type { SekaiRenderState } from './SekaiStageRenderer';
 import { RailTimeline } from './StageRig';
 
-type PreviewId=PerformancePackId|'stellar_wings';
+type PreviewId=PerformancePackId|WingId;
 export type PackPreview=(canvas:HTMLCanvasElement,id:PreviewId,track:TrackSpec,combo:number)=>boolean;
 
 function demo(track:TrackSpec) {
@@ -75,7 +75,7 @@ export class PerformancePreview {
     for(let i=0;i<8;i++)this.bands[i]=.17+.62*pulse+.13*Math.cos(i+beat);
     const decor=stageDecorFor(track.stageNo);
     const set=decor&&st.equippedDecors.includes(decor.id)?decor.id:undefined;
-    const wings=id==='stellar_wings';
+    const wings=isWingEffect(id);
     const frame:SekaiRenderState={...st,isLobby:false,notes:score.notes,beat,songTimeSec:sec,stageNo:track.stageNo,
       hitEffect:wings?id:'neon_ring',performancePack:wings?null:id,spectrum:this.bands};
     // Crop around the actual sphere for hit effects, or the keys for packs.
@@ -88,8 +88,11 @@ export class PerformancePreview {
     // itself suppresses the spin and flying pieces for this preference.
     const drew=this.deck.draw(c,360,444,1.5,this.stage.railOrigin,this.stage.backdrop,
       frame,score.rig,pulse,this.hits,this.bands,set,false,this.show,this.stage.discRadius,this.stage.discCenter);
-    if(canvas.dataset.ready!==String(drew)) {
-      canvas.dataset.ready=String(drew);
+    const status=wings?this.deck.wingStatus(id):'ready';
+    if(drew && status==='loading')return;
+    const readyFrame=drew && status==='ready';
+    if(canvas.dataset.ready!==String(readyFrame)) {
+      canvas.dataset.ready=String(readyFrame);
       canvas.dispatchEvent(new Event('packframe'));
     }
   }

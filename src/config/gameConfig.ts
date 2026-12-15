@@ -88,7 +88,17 @@ export interface HitSoundPackSpec {
   readonly priceGems: number;
 }
 
-export type HitEffectId = 'neon_ring' | 'diamond_shard' | 'gold_fireworks' | 'holo_shockwave' | 'stellar_wings';
+export const WING_MODELS = {
+  stellar_wings: {file:'stellar-wings.glb',clip:'FourBeatFlight',style:0},
+  phoenix_wings: {file:'phoenix-wings.glb',clip:'BlazeDive',style:1},
+  prism_wings: {file:'prism-wings.glb',clip:'CrystalFold',style:2},
+  eclipse_wings: {file:'eclipse-wings.glb',clip:'UmbraMantle',style:3},
+} as const;
+export type WingId=keyof typeof WING_MODELS;
+export function isWingEffect(id:string):id is WingId {
+  return Object.prototype.hasOwnProperty.call(WING_MODELS,id);
+}
+export type HitEffectId = 'neon_ring' | 'diamond_shard' | 'gold_fireworks' | 'holo_shockwave' | WingId;
 
 export type BeamShapeId = 'classic_beam' | 'lightning_bolt' | 'plasma_helix' | 'cyber_prism' | 'aurora_flame';
 
@@ -494,7 +504,10 @@ export const HIT_EFFECT_CATALOG: readonly HitEffectSpec[] = [
   { id: 'diamond_shard', name: '다이아몬드 파편', desc: '얼음 결정이 부서지며 무대 양옆에 펼쳐져요', icon: '💎', priceGems: 280, badge: '인기' },
   { id: 'gold_fireworks', name: '골드 불꽃 폭발', desc: '금빛 불꽃이 관중석 위로 터져요', icon: '🔥', priceGems: 380, badge: '콘서트 팩' },
   { id: 'holo_shockwave', name: '홀로그램 충격파', desc: '무지갯빛 궤도에 별들이 돌아요', icon: '🌈', priceGems: 480, badge: 'VIP' },
-  { id: 'stellar_wings', name: '별빛 날개', desc: '빛나는 깃털이 모여 장밋빛 날개로 펼쳐져요', icon: '🪽', priceGems: 520, badge: 'NEW' },
+  { id: 'stellar_wings', name: '별빛 날개', desc: '네 박자에 맞춰 금빛 깃털이 물결쳐요', icon: '🪽', priceGems: 520 },
+  { id: 'phoenix_wings', name: '불사조 날개', desc: '불꽃 깃털이 네 박자에 두 번 솟아올라요', icon: '🔥', priceGems: 620, badge: 'NEW' },
+  { id: 'prism_wings', name: '프리즘 날개', desc: '빛을 반사하는 결정이 차례로 접히고 펼쳐져요', icon: '💠', priceGems: 680, badge: 'NEW' },
+  { id: 'eclipse_wings', name: '일식의 날개', desc: '붉은 뼈대를 따라 검은 날개막이 너울져요', icon: '🌘', priceGems: 760, badge: 'NEW' },
 ];
 
 export const BEAM_SHAPE_CATALOG: readonly BeamShapeSpec[] = [

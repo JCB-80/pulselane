@@ -90,7 +90,10 @@ const HIT_EFFECT_I18N: Record<string, { en: [string, string]; ja: [string, strin
   diamond_shard: { en: ['Diamond Shards', 'Fans of cut ice on both sides of the stage'], ja: ['ダイヤ破片爆発', 'ステージの両側に氷の結晶が広がる'] },
   gold_fireworks: { en: ['Gold Fireworks', 'Golden bursts over the crowd'], ja: ['ゴールド花火', '客席の上で金色の花火が開く'] },
   holo_shockwave: { en: ['Hologram Shockwave', 'Stars race along rainbow orbits'], ja: ['ホログラム衝撃波', '虹色の軌道を星が駆ける'] },
-  stellar_wings: { en: ['Starlight Wings', 'Luminous feathers unfold into rose-gold wings'], ja: ['星明かりの翼', '光る羽根がローズゴールドの翼に変わる'] },
+  stellar_wings: { en: ['Starlight Wings', 'Gold feathers ripple over four beats'], ja: ['星明かりの翼', '金色の羽根が4拍で波打つ'] },
+  phoenix_wings: { en: ['Phoenix Wings', 'Flame plumes rise twice every four beats'], ja: ['不死鳥の翼', '炎の羽根が4拍で2度舞い上がる'] },
+  prism_wings: { en: ['Prism Wings', 'Faceted crystals fold and open in sequence'], ja: ['プリズムの翼', '光を反射する結晶が順に開閉する'] },
+  eclipse_wings: { en: ['Eclipse Wings', 'Dark membranes billow between scarlet spars'], ja: ['日食の翼', '紅い骨に沿って黒い翼膜がうねる'] },
 };
 
 const HIT_SOUND_I18N: Record<string, { en: [string, string]; ja: [string, string] }> = {

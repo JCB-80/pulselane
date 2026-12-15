@@ -11,20 +11,28 @@ function laserFan(w:number,h:number,stairs:number,beat:number,energy:number,stil
   // Fast songs accent alternate beats. The surrounding stage never flashes.
   const stride=bpm>138?2:1;
   const clock=still?0:beat/stride;
-  const phase=clock*Math.PI*.5;
+  const phase=clock*Math.PI*.62;
   const age=(clock-Math.floor(clock))*60*stride/Math.max(1,bpm);
   const attack=still?0:Math.exp(-Math.max(0,age-.042)*12);
-  const power=still?.68:.44+.12*energy+attack*(1.08+.16*energy);
+  const power=still?.68:.57+.12*energy+attack*(1.14+.16*energy);
   for(const side of [-1,1]){
     const x=w*(.5+side*.414), y=stairs-.032*h;
-    const sweep=Math.sin(phase+side*.47)*.108;
+    // Change the aim near the stage as well as at the far, partially hidden end.
+    const scan=phase+side*.48;
+    const sweep=Math.sin(scan);
+    const spread=.175+.092*Math.cos(phase*1.5-side*.65);
+    const aim=.281+.203*sweep;
+    const ceiling=h*.075;
+    const balcony=stairs-.052*h;
     for(let i=0;i<5;i++){
       const p=i/4;
-      const target=.475-p*(.39+.10*Math.cos(phase*1.5))+sweep;
-      ray(x,y,w*(.5+side*target),h*(.056+.053*p),i,side,power);
+      const target=aim+(1.-2*p)*spread+.032*Math.sin(scan*2-.84*i);
+      const ty=h*(.069+.075*p+.039*Math.sin(scan-.85*p));
+      ray(x,y,w*(.5+side*target),Math.min(balcony,ty),i,side,power);
     }
     for(let i=5;i<COUNT;i++){
-      ray(x,y,w*(.5-side*.48),h*(.128+(i-5)*.048+sweep*.75),i,side,power*.83);
+      const tilt=.5+.5*Math.sin(scan+1.44*(i-5)+1.15);
+      ray(x,y,w*(.5-side*.48),ceiling+(balcony-ceiling)*tilt,i,side,power*.83);
     }
   }
 }
@@ -49,7 +57,7 @@ export class ConcertLasers {
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     geometry.setAttribute('tint',new T.Float32BufferAttribute(tints,3));
     this.mesh=new T.Mesh(geometry,new T.ShaderMaterial({
-      uniforms:{orb:{value:new T.Vector3()},gain:{value:1},viewport:{value:new T.Vector2()}},
+      uniforms:{travel:{value:0},orb:{value:new T.Vector3()},gain:{value:1},viewport:{value:new T.Vector2()}},
       transparent:true,premultipliedAlpha:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
       forceSinglePass:true,toneMapped:false,
       vertexShader:`
@@ -61,19 +69,21 @@ export class ConcertLasers {
         }`,
       fragmentShader:`
         varying vec3 hue; varying vec2 beam; varying vec3 screen;
-        uniform vec3 orb; uniform vec2 viewport; uniform float gain;
+        uniform vec3 orb; uniform vec2 viewport; uniform float gain,travel;
         void main(){
           vec2 xy=(screen.xy/screen.z*vec2(.5,-.5)+.5)*viewport;
           float mask=smoothstep(orb.z,orb.z+9.,distance(xy,orb.xy))*smoothstep(.072,.18,xy.y/viewport.y);
           float d=abs(beam.x);
-          float width=max(.034,fwidth(beam.x)*.45);
+          float width=max(.042,fwidth(beam.x)*.52);
           float filament=1.-smoothstep(.0,width*1.9,d);
           float fog=exp(-d*4.8)*.33+exp(-d*13.)*.48;
           float aperture=exp(-beam.y*43.-d*2.9);
           vec3 color=hue*(fog+filament)+vec3(.78,.86,1.)*(filament*.49+aperture*1.6);
           // The concert plate lives behind the transparent WebGL surface.
           // Every sample, including its alpha, must fade at the edge of the beam.
-          vec3 light=(color+hue*max(0.,gain-.72)*.29*exp(-3.5*d))*mask*gain*(1.-smoothstep(.22,1.,beam.y));
+          float ribbon=1.-smoothstep(.0,.126,abs(beam.y-travel));
+          vec3 light=(color+hue*max(0.,gain-.72)*.29*exp(-3.5*d))*mask*gain*(1.-smoothstep(.37,1.,beam.y));
+          light+=mask*ribbon*(.57*hue+.14)*(fog+.56*filament);
           gl_FragColor=vec4(light,max(light.r,max(light.g,light.b)));
         }`
     }));
@@ -83,6 +93,7 @@ export class ConcertLasers {
   }
   update(camera:T.PerspectiveCamera,w:number,h:number,stairs:number,cy:number,r:number,beat:number,energy:number,still:boolean,bpm=120){
     const u=this.mesh.material.uniforms;
+    u.travel.value=still?-1:T.MathUtils.euclideanModulo(beat/(bpm>138?2:1),1)*1.3-.15;
     u.viewport.value.set(w,h); u.orb.value.set(w*.5,cy,r);
     const lens=opticalHorizon(h,stairs);
     const focal=h*camera.projectionMatrix.elements[5]*.5;
