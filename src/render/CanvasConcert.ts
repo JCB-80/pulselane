@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {isWingEffect,type WingId} from '../config/gameConfig.ts';
-import { WingFlight, flightData } from './WingFlight';
+import { WingFlight, flightData, wingSpan } from './WingFlight';
 import { FlameCrown, STRIDE } from './FlameCrown';
 import { orbHeat } from './OrbFire';
 import type { SekaiRenderState } from './SekaiStageRenderer';
@@ -107,7 +107,7 @@ export class CanvasConcert {
       this.load(id);
       if(this.flight){
         const prism=state.performancePack==='polar_crown';
-        this.flight.update(state.beat,tier,hit,Math.min(2.63,w*.456/r-1),prism,reduced);
+        this.flight.update(state.beat,tier,hit,wingSpan(w,r),prism,reduced);
         this.project(ctx,r/(w*1.736),prism);
       }
     }

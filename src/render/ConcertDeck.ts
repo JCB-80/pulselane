@@ -8,6 +8,7 @@ import { PerformanceRig, type BeamFrame } from './PerformanceRig';
 import { NoteRack } from './NoteRack';
 import { isWingEffect, type WingId, type StageDecorId } from '../config/gameConfig.ts';
 import { StellarWings } from './StellarWings';
+import { wingSpan } from './WingFlight';
 import { FrontRow } from './FrontRow';
 import { OrbFire } from './OrbFire';
 import { opticalHorizon, STRIKE_HALF_WIDTH, STRIKE_Y, type RailTimeline } from './StageRig';
@@ -149,7 +150,7 @@ export class ConcertDeck {
           }
         }
         this.feathers.root.visible=true;
-        const span=Math.min(2.63,w*.456/radius-1);
+        const span=wingSpan(w,radius);
         this.feathers.update(st.beat,level,strength,span,st.performancePack==='polar_crown',reduced);
       }else if(this.feathers)this.feathers.root.visible=false;
     }
