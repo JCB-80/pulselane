@@ -86,3 +86,11 @@
 - ios/Scripts/build.mjs 및 check-xcode.sh와 ios/Tests/smoke.cjs에 모델별 스크립트와 보조 음성 포함 및 음악 25곡 구분 검사를 추가했다. TypeScript noEmit, tests/의 cast-assets, cast-motion, cast-cues, cast-ownership, hand-voices, stage-perspective, laser-rig, wing-asset, effect-purchase-contract, league-rules와 ios/Tests/compat.cjs, project.py 통과. 접지 동작 192개와 스텝의 표본을 검사했다. 변경 전 PC 웹 검사는 cast-finish-proof-202104에 있다.
 - APK·AAB·IPA 생성 및 예약, 서명, 실기기, iOS 시뮬레이터, 실제 Duo, 추가 푸시 및 main 반영은 수행하지 않았다. Codemagic은 이 저장소의 권한과 무료 잔여 분을 확인하기 전 실행하지 않는다.
 - 구현 커밋 cfda0ce의 공통 FIFO PC 웹 검사 종료 코드 0. F:/ChatGPT_Work/2026-10-28/madhand-codemagic-20261215/voice-cast-proof-211510/test.log에 기록했다. 25단계 초반 자동 연주로 호랑이·엠버 드레이크·불사조와 곰·베이스 임프·프리즘 두 조합 모두 WebGL 2의 캐릭터와 무대 장비 움직임, 보조 음성 2회 재생을 확인했다. 실제 웹 오디오 MADHAND-stage25-live.mp3에서 두 문구를 청취했다. 19종 선택, 숨기기, 잠깐 멈춘 뒤 재생, 처음부터 재생, 빠른 모델 변경, 동작 줄이기, 오프라인 전시실, 부활 포기와 수면 전환을 확인했다. tiger-preview.gif는 꾸미기 화면에서 응원 요청과 콤보 댄스를 한 주기씩 캡처했다. 320px 화면, 출연진 목록과 플레이 화면을 육안으로 확인했다. MADHAND-stage25.mp4와 결과 화면은 시점을 지정한 별도 연출 검사로 한 곡 완주 기록이 아니다.
+
+## 2026-12-16 · MADHAND 메뉴와 iOS 복귀 처리
+
+- 작업 위치는 `C:/Users/seo44/.codex/worktrees/madhand-cm-1215/pulselane`, 브랜치는 `codex/madhand-ios-simulator-20261215`다. `android/`와 기존 `ios/MADHAND.xcodeproj`의 단일 게임 타깃을 유지했다. GitHub의 공통 화면 백업은 `49a1e46`이다. 원 아래 계단에서 시작하는 세 레일, 승인된 폭과 레이저, 날개, 유료 아이템 가격과 판정 시점은 그대로다.
+- Antigravity에 기존 로비·출연진·25단계 화면을 보여 주고 제안받은 판정선 밝기, 중복 표시, 버튼 구분, 터치 영역, 부활 안내를 수정했다. 세 언어 문구, 젬 구매 확인·저장 실패 처리, 연습 및 시즌 표시도 점검했다. 게임 메뉴와 Apple 생명주기, 재개 접근성에 대한 코드 재검토에서 추가 수정 요청은 없었다.
+- iOS는 앱 비활성, 오디오 중단과 이어폰 분리 시 연주를 멈춘다. 사용자가 탭한 뒤 AudioContext가 실행될 때만 재개한다. 뒤늦은 응답과 중복 탭은 무시한다. 일반 iPhone의 1단계 홈 복귀와 버튼 크기 검사를 XCUITest에 추가했다. Duo는 1·25단계 연주 도중 힌지를 바꾸고 완주를 확인하는 기존 흐름을 유지한다.
+- 로컬 Node 검사 19개, TypeScript, iOS 프로젝트 참조, Python 검증기 10개 사례와 Node 재개·생명주기 검사를 통과했다. 시뮬레이터의 실제 연주 결과는 포함하지 않는다. 화면 캡처와 기기별 실행 상태, 최종 커밋은 `F:/ChatGPT_Work/2026-10-28/madhand-antigravity-20261216/QA.md`에 기록한다.
+- Codemagic의 해당 저장소 연결과 사용 가능한 무료 25분은 미확인이다. 두 조건을 확인한 경우에만 수동 무서명 검사를 실행한다. 실기기 통화·음성 출력과 구형 iOS, 서명은 별도 확인이 필요하다. 개발 중 APK·AAB 생성, main 반영과 배포는 계속 보류한다.

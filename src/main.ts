@@ -189,7 +189,7 @@ class NeonBounceSekaiApp {
     });
 
     const unlockAudio = () => {
-      this.clock.getContext();
+      if (!this.interrupted) this.clock.getContext();
     };
     window.addEventListener('pointerdown', unlockAudio, { passive: true });
     window.addEventListener('click', unlockAudio, { passive: true });
@@ -204,17 +204,17 @@ class NeonBounceSekaiApp {
         this.input.setEnabled(false);
         return true;
       }, () => {
-        if (!this.interrupted) return;
-        this.interrupted = false;
-        if (!this.fsm.isPlaying() || !this.activeStage) return;
-        this.input.setEnabled(true);
+        if (!this.interrupted || !this.fsm.isPlaying() || !this.activeStage) return;
+        if (this.clock.isAudioSuspended()) throw new Error('Audio interrupted');
         // Allow a held ribbon to be picked back up after an interruption.
         // The lead-in ends at the paused position, without resetting any notes.
         this.recoveringUntil = Math.max(this.recoveringUntil, this.interruptedAt);
         const floor = (this.practice?.start ?? 0) * this.baseSpeedMult;
         const from = Math.max(floor, this.interruptedAt - .75 * this.speedMult);
         this.clock.start(this.activeStage.buffer, from, this.speedMult);
-      });
+        this.interrupted = false;
+        this.input.setEnabled(true);
+      }, () => this.clock.resumeFromGesture());
     } else {
       window.addEventListener('resize', () => this.renderer.resize());
     }
@@ -574,6 +574,7 @@ class NeonBounceSekaiApp {
   }
 
   private returnToLobby(): void {
+    this.interrupted = false;
     this.loadGeneration++;
     this.clock.stop();
     this.input.setEnabled(false);

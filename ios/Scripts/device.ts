@@ -1,3 +1,4 @@
+import { createResumeGate } from './resume';
 import { league } from './league';
 import type { MobileHost } from '../../src/platform/MobileHost';
 import { pick } from '../../src/i18n/i18n';
@@ -27,6 +28,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
 const shell = document.getElementById('app-shell')!;
 const stage = document.getElementById('stage-frame')!;
 const root = document.documentElement;
+root.dataset.nativeHost = String(location.protocol === 'madhand:');
 if (typeof WebGL2RenderingContext === 'undefined') root.dataset.light = 'true';
 shell.insertAdjacentHTML('beforeend',
   '<aside class="mh-wing mh-track" aria-hidden="true"><small id="mh-stage"></small><strong id="mh-title"></strong><span id="mh-tempo"></span></aside>'+
@@ -43,6 +45,8 @@ function fit() {
   stage.style.transform = 'scale('+frame.scale+')';
   root.style.setProperty('--wing', ((w-frame.width*frame.scale)/2)+'px');
   root.dataset.wide = String(frame.wide);
+  root.dataset.compact = String(frame.scale < 1);
+  root.style.setProperty('--mh-touch', Math.ceil(44/frame.scale)+'px');
   window.dispatchEvent(new Event('madhand-layout'));
 }
 fit();
@@ -57,7 +61,7 @@ function text(id:string, value:string) {
 
 const host:MobileHost = {
   league,
-  bind(bus,current,pause,resume) {
+  bind(bus,current,pause,resume,ready) {
     bus.on('state:changed', ({to}) => {
       const playing = to === 'PLAYING' || to === 'FEVER';
       root.dataset.playing = String(playing);
@@ -70,23 +74,35 @@ const host:MobileHost = {
       if (root.dataset.wide !== 'true') return;
       text('mh-tempo',bpm+' BPM');
       text('mh-points',score.toLocaleString());
-      text('mh-streak',combo+' COMBO');
+      text('mh-streak',pick('콤보 ','Combo ','コンボ ')+combo);
     });
     const button = document.createElement('button');
     button.id = 'mh-resume';
-    button.textContent = pick('이어서 연주','Resume','演奏を再開');
-    const stop = () => {
-      if (!button.isConnected && pause()) stage.appendChild(button);
-    };
-    button.onclick = () => {
-      button.remove();
-      resume();
-    };
-    window.addEventListener('madhand-suspend', stop);
-    window.addEventListener('pagehide', stop);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-    // A decode or a ranking request can finish while the app is in the background.
-    bus.on('state:changed', () => { if (document.hidden) stop(); });
+    let inactive = false;
+    let pageHidden = false;
+    const blocked = () => inactive || pageHidden || document.hidden;
+    const gate = createResumeGate({pause, ready, resume, blocked, paint(state) {
+      if (state === 'idle') { button.remove(); return; }
+      button.disabled = state === 'pending';
+      button.textContent = state === 'pending' ? pick('소리 연결 중…','Connecting audio…','音声を接続中…')
+        : state === 'retry' ? pick('소리 다시 연결','Retry audio','音声を再接続')
+        : pick('이어서 연주','Resume','演奏を再開');
+      // Keep the CSS play/ellipsis glyph out of the VoiceOver name.
+      button.setAttribute('aria-label', button.textContent);
+      if (!button.isConnected) stage.appendChild(button);
+    }});
+    button.onclick = () => { void gate.attempt(); };
+    window.addEventListener('madhand-suspend', gate.stop);
+    window.addEventListener('madhand-inactive', () => { inactive = true; gate.stop(); });
+    window.addEventListener('madhand-active', () => { inactive = false; });
+    window.addEventListener('pagehide', () => { pageHidden = true; gate.stop(); });
+    window.addEventListener('pageshow', () => { pageHidden = false; });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) gate.stop(); });
+    // Audio decoding and rank requests may finish after UIKit suspended the scene.
+    bus.on('state:changed', ({to}) => {
+      if (to !== 'PLAYING' && to !== 'FEVER') gate.reset();
+      else if (blocked()) gate.stop();
+    });
   },
   readAudio(ctx,url) {
     // WKWebView 12 supports XHR on registered schemes and callback-based decodeAudioData.
@@ -112,6 +128,8 @@ const host:MobileHost = {
       document.getElementById('mh-loading')?.remove();
       return;
     }
+    document.getElementById('mh-load-error')?.remove();
+    if (document.getElementById('mh-loading')) return;
     const notice = document.createElement('div');
     notice.id = 'mh-loading';
     notice.setAttribute('role','status');
@@ -119,12 +137,15 @@ const host:MobileHost = {
     stage.appendChild(notice);
   },
   loadFailed(reason) {
+    document.getElementById('mh-loading')?.remove();
+    document.getElementById('mh-load-error')?.remove();
     const notice = document.createElement('button');
-    notice.id = 'mh-resume';
+    notice.id = 'mh-load-error';
     notice.dataset.warning = reason || 'decode';
     notice.textContent = reason === 'unsupported'
       ? pick('오디오를 지원하지 않는 환경입니다', 'Web Audio unavailable', '音声再生に非対応です')
       : pick('곡을 열 수 없습니다. 돌아가기','Song unavailable. Go back','曲を開けません。戻る');
+    notice.setAttribute('aria-label', notice.textContent);
     notice.onclick = () => notice.remove();
     stage.appendChild(notice);
   },

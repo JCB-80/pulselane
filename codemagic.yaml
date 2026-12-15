@@ -17,7 +17,11 @@ workflows:
           set -eu
           npm ci --no-audit --no-fund
           npm run test:ios
+          node ios/Tests/resume.cjs
+          node ios/Tests/lifecycle.cjs
           node tests/game-name.cjs
+          node tests/menu-copy.cjs
+          node tests/effect-purchase-contract.cjs
           node tests/timing-contract.cjs
           node tests/chart-contract.cjs
           python3 -B ios/Tests/project.py

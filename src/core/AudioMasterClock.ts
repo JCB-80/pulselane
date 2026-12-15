@@ -64,6 +64,13 @@ export class AudioMasterClock {
     return this.contextClass ? this.ensureContext() : null;
   }
 
+  async resumeFromGesture(): Promise<boolean> {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') return false;
+    if (ctx.state !== 'running') await ctx.resume();
+    return this.ctx === ctx && ctx.state === 'running';
+  }
+
   getMasterGain(): GainNode {
     this.ensureContext();
     return this.masterGain!;

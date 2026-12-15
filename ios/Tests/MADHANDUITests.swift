@@ -25,6 +25,14 @@ final class MADHANDUITests: XCTestCase {
         return item
     }
 
+    @MainActor private func checkControl(_ item: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(item.isHittable, file: file, line: line)
+        // The frame is in screen points, after any CSS scaling and safe-area insets.
+        let size = item.frame.size
+        XCTAssertGreaterThanOrEqual(size.width, 43.5, "Narrow control", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(size.height, 43.5, "Short control", file: file, line: line)
+    }
+
     @MainActor private func enter(_ mode: String) {
         continueAfterFailure = false
         app.launchEnvironment["MADHAND_SIM_TEST"] = mode
@@ -33,15 +41,17 @@ final class MADHANDUITests: XCTestCase {
         if !isDuo { XCUIDevice.shared.orientation = .portrait }
         let guest = button("Continue as Guest")
         capture("\(mode)-guest")
+        checkControl(guest)
         guest.tap()
         XCTAssertTrue(button("Tour").isHittable)
     }
 
     @MainActor private func play(_ stage: String, bpm: Int) {
         let start = button("ST.\(stage) PLAY")
-        XCTAssertTrue(start.isHittable)
+        checkControl(start)
         start.tap()
         let exit = button("Exit")
+        checkControl(exit)
         let web = app.webViews.firstMatch
         let outer = web.frame.size
         XCTAssertTrue(web.staticTexts["\(bpm) BPM"].waitForExistence(timeout: 10))
@@ -58,6 +68,7 @@ final class MADHANDUITests: XCTestCase {
             checkDuoCycle(stage, outer: outer)
             return
         }
+        if stage == "01" { checkManualResume(combo) }
         if stage == "25" {
             let previous = web.frame.size
             XCUIDevice.shared.orientation = .landscapeLeft
@@ -68,12 +79,38 @@ final class MADHANDUITests: XCTestCase {
             }
             let changed = XCTNSPredicateExpectation(predicate: resized, object: web)
             XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
-            XCTAssertTrue(exit.isHittable)
+            checkControl(exit)
             XCTAssertTrue(combo.waitForExistence(timeout: 8))
             capture("stage-25-rotated")
         }
         exit.tap()
         XCTAssertTrue(button("ST.\(stage) PLAY").isHittable)
+    }
+
+    // The Duo run must stay uninterrupted so the host can verify a single full song.
+    @MainActor private func checkManualResume(_ combo: XCUIElement) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 3) || app.state == .runningBackgroundSuspended)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        let resume = button("Resume")
+        checkControl(resume)
+        let held = combo.label
+        let moved = NSPredicate(format: "label != %@", held)
+        let unexpected = XCTNSPredicateExpectation(predicate: moved, object: combo)
+        unexpected.isInverted = true
+        // More than two beats at 72 BPM. No input should be accepted until the tap.
+        XCTAssertEqual(XCTWaiter.wait(for: [unexpected], timeout: 2.5), .completed)
+        capture("stage-01-resume")
+        resume.tap()
+        let continued = XCTNSPredicateExpectation(predicate: moved, object: combo)
+        XCTAssertEqual(XCTWaiter.wait(for: [continued], timeout: 12), .completed)
+        let before = Int(held.components(separatedBy: " ")[0]) ?? 0
+        let after = Int(combo.label.components(separatedBy: " ")[0]) ?? 0
+        XCTAssertGreaterThan(before, 0)
+        XCTAssertGreaterThan(after, before)
+        XCTAssertFalse(resume.exists)
+        capture("stage-01-resumed")
     }
 
     @MainActor private func checkDuoCycle(_ stage: String, outer: CGSize) {
@@ -111,6 +148,7 @@ final class MADHANDUITests: XCTestCase {
         button("Open studio").tap()
         let closeStudio = button("Close")
         capture("studio")
+        checkControl(closeStudio)
         closeStudio.tap()
         play("01", bpm: 72)
     }

@@ -25,7 +25,7 @@ Swift와 UIKit으로 구성한 앱에 WKWebView를 넣어 공통 게임 엔진�
 
 1. `build-for-testing`으로 Debug 앱을 만들고 플랫폼, 번들 ID, 게임 리소스와 25개 음원 해시를 검사합니다.
 2. 일반 iPhone과 iPhone Duo의 시뮬레이터를 별도로 선택합니다. Duo가 없으면 다른 모델로 대체하지 않습니다. 한 모델이 없어도 다른 모델의 결과를 수집하고 전체 검사는 실패로 끝냅니다.
-3. 게스트 로그인과 로비, 설정, 로컬 기록, 상점과 스튜디오, 1단계와 25단계 자동 연주를 검사합니다. 일반 iPhone에서는 콤보 진행, 25단계 회전과 로비 복귀까지 검사합니다. Duo에서는 두 곡 모두 화면 전환과 완주 결과까지 확인합니다.
+3. 게스트 로그인과 로비, 설정, 로컬 기록, 상점과 스튜디오, 1단계와 25단계 자동 연주를 검사합니다. 일반 iPhone에서는 1단계 연주 중 홈 화면을 거쳐 앱으로 돌아옵니다. 콤보가 2.5초간 멈추고 ‘이어서 연주’를 누른 뒤 증가하는지 확인합니다. 25단계에서는 회전과 로비 복귀를 검사합니다. 게스트 시작, 연주, 닫기, 나가기와 재개 버튼의 화면상 크기도 확인합니다. Duo에서는 두 곡 모두 화면 전환과 완주 결과까지 확인합니다.
 4. Debug 시뮬레이터에만 적용되는 실행 변수를 사용합니다. XCUITest는 임시 저장소를 사용하며 운영 랭킹에 연결하지 않습니다. 마지막 곡은 테스트 진행 기록으로 엽니다.
 5. 빌드 산출물에서 `run.json`, 모델별 테스트 요약 및 화면 캡처를 확인합니다. 실행 ID, 소스 SHA, 모델과 런타임, 빌드와 각 기기의 결과를 따로 기록합니다. 두 모델의 UI 검사와 Android 회귀 결과를 확인하기 전에는 main에 병합하지 않습니다.
 
@@ -48,6 +48,9 @@ Swift와 UIKit으로 구성한 앱에 WKWebView를 넣어 공통 게임 엔진�
 ```sh
 npm ci
 npm run test:ios
+node ios/Tests/resume.cjs
+node ios/Tests/lifecycle.cjs
+node tests/menu-copy.cjs
 npm run build:ios
 ```
 
@@ -72,7 +75,7 @@ sh ios/Scripts/check-xcode.sh legacy
 
 ## 검증
 
-`npm run test:ios`는 멀티터치와 프레임 크기, 순위 응답 처리를 검사합니다. `python3 ios/Tests/project.py`는 프로젝트 참조와 리소스를 정적으로 확인합니다. 웹 화면 검사는 별도 설치된 Playwright와 헤드리스 Chromium 및 WebKit을 사용합니다. 테스트는 임시 브라우저와 루프백 서버에서 실행하며 실제 계정과 랭킹 서버에 접속하지 않습니다. Windows용 WebKit에 Web Audio가 없으면 화면 및 오류 안내만 검증하고 음악 재생은 로그에 `SKIP`으로 표시합니다.
+`npm run test:ios`는 멀티터치와 프레임 크기, 순위 응답 처리를 검사합니다. `resume.cjs`와 `lifecycle.cjs`는 통화나 화면 전환을 가정해 지연된 재개 응답, 중복 탭, 곡 로드 실패와 재시도를 검사합니다. `menu-copy.cjs`는 한국어·영어·일본어로 생성된 안내문과 보상표를 확인합니다. `python3 ios/Tests/project.py`는 프로젝트 참조와 리소스를 정적으로 확인합니다. 웹 화면 검사는 별도 설치된 Playwright와 헤드리스 Chromium 및 WebKit을 사용합니다. 테스트는 임시 브라우저와 루프백 서버에서 실행하며 실제 계정과 랭킹 서버에 접속하지 않습니다. Windows용 WebKit에 Web Audio가 없으면 화면 및 오류 안내만 검증하고 음악 재생은 로그에 `SKIP`으로 표시합니다.
 
 ```sh
 MADHAND_WEB="$PWD/ios/Web" node ios/Tests/smoke.cjs

@@ -5,6 +5,9 @@ import AVFoundation
 final class GameViewController: UIViewController, WKNavigationDelegate {
     private var web: WKWebView!
     private var retry: UIButton!
+    private var currentLoad: WKNavigation?
+    private var sceneActive = true
+    private var audioNeedsActivation = false
     private var home = URL(string: "madhand://app/index.html")!
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -59,6 +62,8 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
         try? audio.setCategory(.playback, mode: .default)
         NotificationCenter.default.addObserver(self, selector: #selector(audioChanged(_:)),
                                                name: AVAudioSession.interruptionNotification, object: audio)
+        NotificationCenter.default.addObserver(self, selector: #selector(routeChanged(_:)),
+                                               name: AVAudioSession.routeChangeNotification, object: audio)
         loadGame()
     }
 
@@ -97,13 +102,51 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
 
     @objc private func loadGame() {
         retry.isHidden = true
-        web.load(URLRequest(url: home))
+        currentLoad = web.load(URLRequest(url: home))
+        if currentLoad == nil { retry.isHidden = false }
     }
 
     @objc private func audioChanged(_ note: Notification) {
         guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-              AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
+              let kind = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            if kind == .began {
+                self.audioNeedsActivation = true
+                self.suspendGame()
+            } else if kind == .ended {
+                self.restoreAudioSession()
+            }
+        }
+    }
+
+    @objc private func routeChanged(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+              AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
         DispatchQueue.main.async { [weak self] in self?.suspendGame() }
+    }
+
+    private func restoreAudioSession() {
+        guard audioNeedsActivation, sceneActive else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            audioNeedsActivation = false
+        } catch {
+            // Keep the game paused. Web Audio checks the next tap and offers a retry.
+            audioNeedsActivation = true
+        }
+    }
+
+    func pauseScene() {
+        sceneActive = false
+        web?.evaluateJavaScript("window.dispatchEvent(new Event('madhand-inactive'))", completionHandler: nil)
+    }
+
+    func activateScene() {
+        sceneActive = true
+        restoreAudioSession()
+        // Re-enabling the resume key must never start the track automatically.
+        web?.evaluateJavaScript("window.dispatchEvent(new Event('madhand-active'))", completionHandler: nil)
     }
 
     func suspendGame() {
@@ -116,21 +159,29 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard navigation === currentLoad else { return }
+        if !sceneActive { pauseScene() }
         // A missing play script can still give the HTML navigation a successful status.
         webView.evaluateJavaScript("Boolean(document.querySelector('#nb-play-btn'))") { [weak self] result, _ in
-            self?.retry.isHidden = (result as? Bool) == true
+            guard let self = self, navigation === self.currentLoad else { return }
+            self.retry.isHidden = (result as? Bool) == true
         }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if (error as NSError).code != NSURLErrorCancelled { retry.isHidden = false }
+        guard navigation === currentLoad else { return }
+        currentLoad = nil
+        retry.isHidden = false
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        if (error as NSError).code != NSURLErrorCancelled { retry.isHidden = false }
+        guard navigation === currentLoad else { return }
+        currentLoad = nil
+        retry.isHidden = false
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        currentLoad = nil
         // Never replay a purchase, league settlement, or a song automatically.
         retry.isHidden = false
     }

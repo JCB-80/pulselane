@@ -138,16 +138,16 @@ async function run(engine,origin,legacy,gpu=false){
       // Verify the unsupported state and record the missing coverage explicitly.
       if(!legacy)await shape(890,626,'open-menu');
       await click('#nb-play-btn');
-      await page.locator('#mh-resume[data-warning=unsupported]').waitFor();
-      await click('#mh-resume');
+      await page.locator('#mh-load-error[data-warning=unsupported]').waitFor();
+      await click('#mh-load-error');
       assert.equal(music.length,0);
       assert.deepEqual(errors,[]);
       console.log(name,'menus and unsupported-audio state passed. SKIP playback: no AudioContext in Windows WebKit');
       return;
     }
     await click('#nb-play-btn');
-    await page.waitForFunction(()=>document.documentElement.dataset.playing==='true'||document.querySelector('#mh-resume'));
-    assert.equal(await page.locator('#mh-resume').count(),0,'MP3 decoding failed');
+    await page.waitForFunction(()=>document.documentElement.dataset.playing==='true'||document.querySelector('#mh-load-error'));
+    assert.equal(await page.locator('#mh-load-error').count(),0,'MP3 decoding failed');
     await page.waitForFunction(()=>document.querySelector('#nb-score').textContent!=='0');
     const progress=()=>page.locator('#nb-prog-fill').evaluate(e=>parseFloat(e.style.width));
     const before=await progress();
@@ -226,7 +226,7 @@ async function offlineTouch(origin,resize=false){
     await tap('#mh-open-studio');
     await tap('#nb-close-studio');
     await tap('#nb-play-btn');
-    await tap('#mh-resume'); // first request was deliberately aborted, no substitute recording
+    await tap('#mh-load-error'); // first request was deliberately aborted, no substitute recording
     await tap('#nb-play-btn');
     await page.locator('.nb-ingame:not(.nb-hidden)').waitFor();
     const {generateSekaiChartFromAudio}=require('../../src/gameplay/SekaiChart.ts');

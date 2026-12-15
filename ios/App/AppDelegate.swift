@@ -17,6 +17,14 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    func applicationWillResignActive(_ application: UIApplication) {
+        (window?.rootViewController as? GameViewController)?.pauseScene()
+    }
+
+    func applicationDidBecomeActive(_ application: UIApplication) {
+        (window?.rootViewController as? GameViewController)?.activateScene()
+    }
+
     func applicationDidEnterBackground(_ application: UIApplication) {
         (window?.rootViewController as? GameViewController)?.suspendGame()
     }
@@ -33,6 +41,14 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         gameWindow.rootViewController = GameViewController()
         window = gameWindow
         gameWindow.makeKeyAndVisible()
+    }
+
+    func sceneWillResignActive(_ scene: UIScene) {
+        (window?.rootViewController as? GameViewController)?.pauseScene()
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        (window?.rootViewController as? GameViewController)?.activateScene()
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
