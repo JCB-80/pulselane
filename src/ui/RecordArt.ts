@@ -1,4 +1,4 @@
-import { GAME_NAME, LANG } from '../i18n/i18n';
+import { GAME_NAME, LANG, pick } from '../i18n/i18n';
 import { icon } from './ConsoleControls';
 
 // Original letterforms. Keep the mark in one coordinate system from phone to wide displays.
@@ -30,7 +30,7 @@ export function titleMark(): string {
         <path fill="#ff3667" d="M254 86H451L446 91H249Z"/>
       </g>
     </svg>
-    ${LANG==='en'?'':`<span class="mh-ko">${GAME_NAME}</span>`}
+    ${LANG==='en'?'':`<span class="mh-ko">${LANG==='ja'?'マッドハンド':GAME_NAME}</span>`}
   </div>`;
 }
 
@@ -49,7 +49,7 @@ export function jacket(stage:number, thumbnail=false): string {
 
 // These choose profiles on the device. A provider name alone does not verify an account.
 export function profileChoices(first:boolean): string {
-  const label = LANG==='ko' ? '이 기기의 프로필 선택' : LANG==='ja' ? '端末のプロフィールを選択' : 'Choose a profile on this device';
+  const label = pick('이 기기의 프로필 선택','Choose a profile on this device','端末のプロフィールを選択');
   const providers = [['GOOGLE','Google'],['KAKAO',LANG==='ko' ? '카카오' : 'Kakao'],['APPLE','Apple']];
   return `<div class="mh-profiles" role="group" aria-label="${label}">
     <span>${label}</span>

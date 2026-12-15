@@ -556,10 +556,11 @@ html[data-platform="ios"] #hud-root .nb-login button#nb-login-guest.nb-play-btn 
 #hud-root .nb-lobby .nb-modes > button.nb-tab::after {
   content: "";
   position: absolute;
-  left: 14%;
-  right: 14%;
-  bottom: -1px;
-  height: 2.5px;
+  left: 22%;
+  right: 22%;
+  width: auto;
+  bottom: 0;
+  height: 2px;
   border-radius: 2px;
   background: transparent;
   transition: background-color 140ms ease, box-shadow 140ms ease;

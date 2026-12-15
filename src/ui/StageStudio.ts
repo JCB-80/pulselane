@@ -149,6 +149,10 @@ export function mountDecorStudio(root:HTMLElement, save:PlayerSaveData, track:Tr
       if(d===special && active(d))replay();
     };
   };
+  root.addEventListener('mh-wallet',()=>{
+    for(const item of rows) if(item!==pending || owned(item)) draw(item);
+    refreshPrices();
+  });
   rows.forEach(d=>draw(d));
   replay();
 }

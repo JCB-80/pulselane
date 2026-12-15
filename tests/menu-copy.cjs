@@ -28,7 +28,7 @@ if (!language) {
   const {practiceControls}=require('../src/ui/PracticeControls.ts');
   const {failureHint}=require('../src/gameplay/InputFeedback.ts');
   const {BUILTIN_TRACKS,SEASON_PASS_TIERS}=require('../src/config/gameConfig.ts');
-  const {titleMark,jacket}=require('../src/ui/RecordArt.ts');
+  const {titleMark,jacket,profileChoices}=require('../src/ui/RecordArt.ts');
   const {catalog,departmentLinks}=require('../src/ui/Storefront.ts');
   const {IAP_PRODUCTS}=require('../src/config/gameConfig.ts');
   const fresh={firstGemPurchaseDone:false,adFreePass:false,seasonPassPremium:false};
@@ -58,6 +58,10 @@ if (!language) {
   assert.equal(covers[0],'--x:0%;--y:0%');
   assert.equal(covers[24],'--x:100%;--y:100%');
   assert.match(titleMark(),/class="mh-logo"/);
+  if(language==='ja')assert.match(titleMark(),/マッドハンド/);
+  assert.equal((profileChoices(true).match(/data-first-login=/g)||[]).length,3);
+  assert.match(studio,/class="mh-goods mh-prop"/);
+  if(language==='en')assert.match(studio,/aria-label="Open studio"/);
   console.log(language,'25 jackets, 5 departments, 6 offers, ownership, bonus and pending states passed');
   const {premiumReward}=require('../src/i18n/shop.ts');
   const root={querySelector:q=>q==='#nb-loop-start'?null:{},querySelectorAll:()=>[]};
@@ -91,7 +95,7 @@ if (!language) {
   const local=root.innerHTML;
   leaguePanel(root,snapshot,track,{},true,[],{});
   const online=root.innerHTML;
-  const content=[packs,gems,studio,titleMark(),local,online,seasonOffers(snapshot),seasonOffers(null),practiceControls(track,90),
+  const content=[packs,gems,studio,titleMark(),profileChoices(true),local,online,seasonOffers(snapshot),seasonOffers(null),practiceControls(track,90),
     ...SEASON_PASS_TIERS.map(premiumReward),...['UNPLAYED','FAST','LATE','HOLD_RELEASE'].map(failureHint)].join(' ');
   assert(!/undefined|NaN|\[object Object\]/.test(content));
   const rules={ko:'정확도별 지급률',en:'Accuracy and payout',ja:'精度と支給率'};

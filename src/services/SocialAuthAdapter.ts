@@ -84,7 +84,10 @@ export class SocialAuthAdapter {
     return this.profile;
   }
 
-  async signInWithProvider(provider: Exclude<SocialProvider, 'GUEST'>): Promise<UserProfile | null> {
+  async signInWithProvider(
+    provider: Exclude<SocialProvider, 'GUEST'>,
+    stillSelected: () => boolean = () => true
+  ): Promise<UserProfile | null> {
     if (window.AndroidAuth?.signIn) {
       const started = window.AndroidAuth.signIn(provider);
       if (started) {
@@ -99,13 +102,14 @@ export class SocialAuthAdapter {
             resolve(null);
           }, 45000);
           const onRes = (ev: CustomEvent<{ ok: boolean; provider?: string; userId?: string; nickname?: string }>) => {
+            if (ev.detail?.provider && ev.detail.provider !== provider) return;
             window.clearTimeout(timeout);
             window.removeEventListener('pulse-auth-result', onRes as EventListener);
             resolve(ev.detail || null);
           };
           window.addEventListener('pulse-auth-result', onRes as EventListener);
         });
-        if (!nativeRes || !nativeRes.ok || !nativeRes.userId) {
+        if (!nativeRes?.ok || !nativeRes.userId || !stillSelected()) {
           return null;
         }
         this.profile = {

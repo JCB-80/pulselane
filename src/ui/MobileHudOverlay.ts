@@ -89,6 +89,7 @@ export class MobileHudOverlay {
   private rankTimer=0;
   private shelf: Shelf = 'packs';
   private buying = false;
+  private choosingProfile = false;
   private fromShop = false;
   private decorTab: Department = 'DECORS';
   private shopNotice = '';
@@ -641,7 +642,7 @@ export class MobileHudOverlay {
         <div class="nb-pills">
           <button class="nb-btn" id="nb-pass-btn">${icon('pass')}${pick('패스','Pass','パス')}</button>
           <button class="nb-btn" id="nb-auth-btn">${icon('user')}<span></span></button>
-          <button class="nb-btn" id="nb-gem-pill">${icon('gem')}${save.gems.toLocaleString()}</button>
+          <button class="nb-btn" id="nb-gem-pill">${icon('gem')}<span data-wallet>${save.gems.toLocaleString()}</span></button>
           <button class="nb-btn" id="nb-settings-btn" aria-label="${pick('설정','Settings','設定')}">${icon('settings')}</button>
         </div>
         <div class="mh-status-row">
@@ -875,7 +876,7 @@ export class MobileHudOverlay {
     const message = this.buying ? pick('결제 확인 중…','Checking purchase…','購入を確認中…') : this.shopNotice;
     shop.innerHTML = `
       <div class="nb-glass nb-card nb-panel nb-store">
-        ${menuHead('shop',pick('상점','Shop','ショップ'),`<span class="nb-menu-value">${icon('gem')}${save.gems.toLocaleString()}</span>`)}
+        ${menuHead('shop',pick('상점','Shop','ショップ'),`<span class="nb-menu-value">${icon('gem')}<span data-wallet>${save.gems.toLocaleString()}</span></span>`)}
         <div class="nb-menu-body">
           <div class="mh-notice" role="status"></div>
           ${window.madhandDevice ? departmentLinks() :
@@ -906,6 +907,7 @@ export class MobileHudOverlay {
         if (this.buying || btn.disabled) return;
         this.buying = true;
         this.renderShopModal();
+        const pending = shop.querySelector<HTMLElement>('.mh-notice')!;
         let result: string;
         try {
           result = await this.cb.onBuyIapProduct(btn.dataset.buyIap!);
@@ -914,13 +916,50 @@ export class MobileHudOverlay {
         } finally {
           this.buying = false;
         }
-        if (this.activeModal === 'SHOP') {
-          this.shopNotice = result;
-          this.renderShopModal();
-        } else if (this.activeModal === 'NONE') this.renderLobby(false);
+        this.finishPurchase(pending, result);
       });
     });
     shop.querySelector('#nb-modal-close')!.addEventListener('click', () => this.closeModal());
+  }
+
+  private finishPurchase(pending:HTMLElement, result:string):void {
+    const save = this.storage.getSave();
+    for (const el of this.root.querySelectorAll('[data-wallet],[data-studio-balance]')) {
+      el.textContent = save.gems.toLocaleString();
+    }
+    if (this.activeModal === 'SHOP' && pending.isConnected) {
+      this.shopNotice = result;
+      this.renderShopModal();
+      return;
+    }
+    // A different shelf or dialog now owns the screen. Preserve its scroll, choice and input.
+    if (this.activeModal === 'SHOP') {
+      const next = document.createElement('div');
+      next.innerHTML = catalog(this.shelf,save,!!window.AndroidBilling,false);
+      for (const btn of this.modalEl.querySelectorAll<HTMLButtonElement>('[data-buy-iap]')) {
+        const updated = next.querySelector<HTMLButtonElement>(`[data-buy-iap="${btn.dataset.buyIap}"]`);
+        if (!updated) continue;
+        btn.textContent = updated.textContent;
+        btn.disabled = updated.disabled;
+        btn.setAttribute('aria-label',updated.getAttribute('aria-label')!);
+      }
+      this.modalEl.querySelector('.mh-notice')!.textContent = '';
+      if (save.firstGemPurchaseDone) {
+        this.modalEl.querySelectorAll('.mh-gem-event,[data-kind="GEM_PACK"] .nb-shop-desc b').forEach(n=>n.remove());
+      }
+    } else if (this.activeModal === 'SKIN') {
+      this.modalEl.querySelector('.nb-decors')?.dispatchEvent(new Event('mh-wallet'));
+      for (const key of this.modalEl.querySelectorAll<HTMLButtonElement>('[data-gem-cost]')) {
+        key.classList.toggle('mh-short',Number(key.dataset.gemCost)>save.gems);
+      }
+    }
+    this.root.querySelector('.mh-receipt')?.remove();
+    const receipt = document.createElement('div');
+    receipt.className = 'mh-receipt';
+    receipt.setAttribute('role','status');
+    receipt.textContent = result;
+    this.root.appendChild(receipt);
+    window.setTimeout(()=>receipt.remove(),5500);
   }
 
   private renderRankModal(): void {
@@ -1114,6 +1153,7 @@ export class MobileHudOverlay {
     });
     // Opening a price never spends gems. Only the new confirmation key can charge.
     const offer = (btn: HTMLButtonElement, name:string, price:number, owned:boolean, apply:()=>string) => {
+      if (!owned) btn.dataset.gemCost=String(price);
       btn.classList.toggle('mh-short',!owned && price>save.gems);
       btn.onclick = () => {
         this.modalEl.querySelector('.nb-shop-confirm')?.remove();
@@ -1316,6 +1356,7 @@ export class MobileHudOverlay {
           <button class="nb-btn nb-primary" id="nb-nick-save">${pick('저장','Save','保存')}</button>
         </div>
         ${profileChoices(false)}
+        <div class="mh-profile-status" role="status"></div>
         </div>
       </div>
     `;
@@ -1327,10 +1368,29 @@ export class MobileHudOverlay {
       this.closeModal();
       void this.syncServerRank();
     });
+    const busy = () => {
+      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-prov],#nb-nick-save')
+        .forEach(key => key.disabled = this.choosingProfile);
+    };
+    busy();
     this.modalEl.querySelectorAll<HTMLButtonElement>('[data-prov]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const prof = await this.auth.signInWithProvider(btn.dataset.prov as Exclude<SocialProvider, 'GUEST'>);
-        if (prof && btn.isConnected && this.activeModal==='AUTH') this.closeModal();
+        if (this.choosingProfile) return;
+        const current = () => btn.isConnected && this.activeModal==='AUTH';
+        const status = this.modalEl.querySelector<HTMLElement>('.mh-profile-status')!;
+        this.choosingProfile = true;
+        busy();
+        status.textContent = pick('프로필 확인 중…','Checking profile…','プロフィールを確認中…');
+        try {
+          const prof = await this.auth.signInWithProvider(btn.dataset.prov as Exclude<SocialProvider, 'GUEST'>,current);
+          if (prof && current()) this.closeModal();
+          else if (current()) status.textContent = pick('프로필 선택을 취소했어요.','Selection cancelled.','選択をキャンセルしました。');
+        } catch {
+          if (current()) status.textContent = pick('프로필을 다시 선택해 주세요.','Try selecting the profile again.','もう一度選択してください。');
+        } finally {
+          this.choosingProfile = false;
+          if (this.activeModal==='AUTH') busy();
+        }
       });
     });
     this.modalEl.querySelector('#nb-modal-close')!.addEventListener('click', () => this.closeModal());

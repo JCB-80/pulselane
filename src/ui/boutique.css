@@ -1084,6 +1084,8 @@
 }
 .nb-studio .nb-decor-hero .nb-decor-item strong {color:#a1f9ef}
 #hud-root .nb-studio .nb-decor-item p {word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty;}
+#hud-root .nb-studio .nb-accent-note {overflow-wrap:anywhere}
+#hud-root:lang(ja) .nb-studio .nb-accent-note,
 #hud-root:lang(ja) .nb-studio .nb-decor-item p {word-break:normal}
 #hud-root .nb-studio .nb-decor-item strong {display:block;line-height:1.35;margin-bottom:3px}
 #hud-root .nb-studio .nb-shop-row.nb-decor-item {padding:11px;}
@@ -1102,4 +1104,13 @@
   #hud-root .nb-store .nb-shop-row[data-kind="GEM_PACK"] .nb-shop-desc {flex-wrap:wrap}
   #hud-root .nb-studio .nb-fx-header strong {font-size:11px}
   #hud-root .nb-studio .nb-studio-tabs .nb-tab {font-size:11px;}
+}
+
+.mh-profile-status:empty{display:none}
+.mh-profile-status {color:#c8dcf6; font-size:13px; text-align:center; order:6}
+.mh-receipt {
+  pointer-events:none; position:absolute; top:12%; left:6%; right:6%; z-index:65;
+  background:#0c1629f7; border:1px solid #73e3d2; border-radius:12px;
+  padding:12px; color:white; font-size:14px; text-align:center; word-break:keep-all;
+  box-shadow:0 8px 24px #0006;
 }
