@@ -30,6 +30,28 @@ if (!language) {
   const {BUILTIN_TRACKS,SEASON_PASS_TIERS}=require('../src/config/gameConfig.ts');
   const {premiumReward}=require('../src/i18n/shop.ts');
   const root={querySelector:q=>q==='#nb-loop-start'?null:{},querySelectorAll:()=>[]};
+  const {setTrackLoading}=require('../src/ui/TrackLoading.ts');
+  const menuDocument=global.document;
+  let visible;
+  global.document={
+    getElementById:id=>visible?.id===id?visible:null,
+    createElement:()=>({remove(){visible=undefined},setAttribute(k,v){this[k]=v}})
+  };
+  const stage={appendChild(el){assert(!visible);visible=el}};
+  const label={ko:'곡 불러오는 중…',en:'Loading track…',ja:'曲を読み込み中…'};
+  for(const track of BUILTIN_TRACKS){
+    setTrackLoading(stage,true,track);
+    setTrackLoading(stage,true,track);
+    assert.equal(visible.role,'status');
+    assert(visible.innerHTML.includes(label[language]));
+    assert(visible.innerHTML.includes('ST.'+String(track.stageNo).padStart(2,'0')+' · '+track.bpm+' BPM'));
+    assert(visible.innerHTML.includes(track.title.replaceAll('&','&amp;')));
+    assert.equal((visible.innerHTML.match(/<i><\/i>/g)||[]).length,3);
+    setTrackLoading(stage,false);
+    assert.equal(visible,undefined);
+  }
+  global.document=menuDocument;
+  console.log(language,'25 track loading states and dismissal passed');
   const track=BUILTIN_TRACKS[0];
   const snapshot={highest:1,total:1,season:1,locked:false,rank:1,coins:31,tier:0,rating:2031,
     end:Date.UTC(2027,0,11),top:[],picks:[1],clears:{1:1},tickets:3,mail:[{week:1,tier:0,tickets:3}],

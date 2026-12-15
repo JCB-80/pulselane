@@ -41,7 +41,15 @@ async function run(){
     pauses++;playing=false;return true;
   },()=>{resumes++;playing=true},async()=>allow);
   assert.equal(root.dataset.nativeHost,'true');
-  host.loading(true);host.loading(true);assert.equal(children.size,1);
+  const track = {stageNo:25,bpm:222,title:'Finale <Test> & Friends'};
+  host.loading(true,track);host.loading(true,track);assert.equal(children.size,1);
+  const screen=id('mh-loading');
+  assert.equal(screen.className,'mh-soundcheck');
+  assert.equal(screen.role,'status');
+  assert.match(screen.innerHTML,/ST\.25 · 222 BPM/);
+  assert.match(screen.innerHTML,/Finale &lt;Test&gt; &amp; Friends/);
+  assert.equal((screen.innerHTML.match(/<i><\/i>/g)||[]).length,3);
+  assert.doesNotMatch(screen.innerHTML,/\d+%/);
   host.loadFailed('decode');host.loadFailed('decode');host.loading(false);
   assert.equal(children.size,1);assert.equal(id('mh-load-error').dataset.warning,'decode');
   assert(!id('mh-resume'));

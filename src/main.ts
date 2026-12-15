@@ -1,3 +1,4 @@
+import { setTrackLoading } from './ui/TrackLoading';
 import { missingItem } from './i18n/shop';
 import {PerfectStreak} from './gameplay/PerfectStreak.ts';
 import {CastCues} from './gameplay/CastCues.ts';
@@ -247,24 +248,29 @@ class NeonBounceSekaiApp {
 
   private async startBuiltinRun(trackId: string, mode: GameModeId, practice?:PracticeLoop): Promise<void> {
     const device = window.madhandDevice;
-    if (!device) return this.prepareRun(trackId, mode, practice);
     if (this.preparing || this.fsm.isPlaying()) return;
-    if (!this.clock.getContext()) {
+    if (device && !this.clock.getContext()) {
       device.loadFailed('unsupported');
       return;
     }
+    const tracks = this.stageTour.getBuiltinTracks();
+    const track = tracks.find(t => t.id === trackId) || tracks[0];
+    const setLoading = (active: boolean) => {
+      if (device) device.loading(active, track);
+      else setTrackLoading(document.getElementById('stage-frame')!, active, track);
+    };
     this.preparing = true;
-    device.loading(true);
     try {
-      if (this.activeStage && this.activeStage.track.id !== trackId) {
+      setLoading(true);
+      if (device && this.activeStage && this.activeStage.track.id !== trackId) {
         // Release both references before decoding a different stereo recording.
         this.activeStage = null;
         this.clock.releaseBuffer();
       }
       await this.prepareRun(trackId,mode,practice);
     } finally {
-      device.loading(false);
       this.preparing = false;
+      setLoading(false);
     }
   }
 
@@ -1007,3 +1013,4 @@ void BALL_SKINS;
 document.documentElement.lang = LANG;
 document.title = GAME_NAME;
 new NeonBounceSekaiApp();
+requestAnimationFrame(() => document.getElementById('mh-boot')?.remove());

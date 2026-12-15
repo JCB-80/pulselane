@@ -12,8 +12,7 @@ body { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area
 #hud-root .nb-modal-bg .nb-card.nb-panel { max-height:100%; }
 #hud-root .nb-login .nb-welcome { padding:22px 16px; }
 #hud-root .nb-login .nb-brand { white-space:nowrap; }
-#mh-loading { display:flex; align-items:center; justify-content:center; }
-#mh-resume, #mh-load-error, #mh-loading {
+#mh-resume, #mh-load-error {
   width:100%; height:100%; position:absolute; left:0; top:0; z-index:100;
   background:rgba(2,7,17,.83); color:white; font:700 19px system-ui; border:none;
 }

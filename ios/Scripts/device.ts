@@ -1,3 +1,4 @@
+import { setTrackLoading } from '../../src/ui/TrackLoading';
 import { createResumeGate } from './resume';
 import { league } from './league';
 import type { MobileHost } from '../../src/platform/MobileHost';
@@ -123,18 +124,9 @@ const host:MobileHost = {
       request.send();
     });
   },
-  loading(active) {
-    if (!active) {
-      document.getElementById('mh-loading')?.remove();
-      return;
-    }
-    document.getElementById('mh-load-error')?.remove();
-    if (document.getElementById('mh-loading')) return;
-    const notice = document.createElement('div');
-    notice.id = 'mh-loading';
-    notice.setAttribute('role','status');
-    notice.textContent = pick('곡 불러오는 중…','Loading track…','読み込み中…');
-    stage.appendChild(notice);
+  loading(active, track) {
+    if (active) document.getElementById('mh-load-error')?.remove();
+    setTrackLoading(stage, active, track);
   },
   loadFailed(reason) {
     document.getElementById('mh-loading')?.remove();

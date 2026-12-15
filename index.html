@@ -38,6 +38,21 @@
     #hud-root {
       position: absolute; inset: 0; pointer-events: none; z-index: 10;
     }
+    /* The arena is already visible while the game bundle is being read. */
+    #mh-boot {
+      position:absolute; top:0; right:0; bottom:0; left:0; z-index:90;
+      display:flex; align-items:center; justify-content:center;
+      background:linear-gradient(#060a1699,#060a1638 39%,#060a16ed 88%),url('./art/sunset-arena.png') center 36% / cover #060a16;
+    }
+    #mh-boot i {
+      width:7px; height:36px; margin:0 4px; border-radius:2px; color:#56e4f5;
+      background:currentColor; box-shadow:0 0 16px currentColor;
+      transform:skewX(-14deg); animation:mh-arrive .85s ease-in-out infinite alternate;
+    }
+    #mh-boot i:nth-child(2) {color:#ff5890; animation-delay:-.54s}
+    #mh-boot i:nth-child(3) {color:#ffc36d; animation-delay:-.27s}
+    @keyframes mh-arrive {from{transform:skewX(-14deg) scaleY(.3)}to{transform:skewX(-14deg) scaleY(1)}}
+    @media(prefers-reduced-motion:reduce){#mh-boot i{animation:none}}
   </style>
 </head>
 <body>
@@ -45,6 +60,7 @@
     <div id="stage-frame">
       <canvas id="gl-canvas"></canvas>
       <div id="hud-root"></div>
+      <div id="mh-boot" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>
   </div>
   <script type="module" src="/src/main.ts"></script>

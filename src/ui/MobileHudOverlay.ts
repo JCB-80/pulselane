@@ -4,6 +4,7 @@ import {castFinish} from '../gameplay/CastCues';
 import { SekaiStageRenderer } from '../render/SekaiStageRenderer';
 import { menuHead, insignia } from './MenuChrome';
 import menuStyles from './menus.css?raw';
+import frontstageStyles from './frontstage.css?raw';
 import { leaguePanel, seasonOffers } from './LeaguePanel';
 import { lastChance, survivalPanel, type ReviveView } from './SurvivalPanel';
 import { dailyLimit, localBest, noClear, place, settling, stageName, tierName } from '../i18n/league';
@@ -304,7 +305,7 @@ export class MobileHudOverlay {
         .nb-res-card .nb-stat-lbl { font-size: 9px; }
       }
     `;
-    style.textContent += controlStyles+'\n'+leagueStyles+'\n'+menuStyles;
+    style.textContent += controlStyles+'\n'+leagueStyles+'\n'+menuStyles+'\n'+frontstageStyles;
     document.head.appendChild(style);
   }
 
