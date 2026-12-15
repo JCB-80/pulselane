@@ -55,7 +55,7 @@
 .nb-rules,.nb-practice-content {padding:14px 12px}
 .nb-rules p,.nb-offers p {font-size:12px;line-height:1.6;color:#c6d4ea;text-wrap:pretty}
 .nb-rules p+p {margin-top:11px}
-.nb-ticket {width:100%;margin-top:10px;min-height:39px}
+.nb-ticket {width:100%;margin-top:10px;min-height:44px}
 .nb-offers {background:#0a1324;border-radius:14px;}
 .nb-offers section {display:grid;gap:8px;padding:16px 12px}
 .nb-offers summary.nb-btn {
@@ -73,24 +73,24 @@
 .nb-offers span {font-size:11.5px;color:#9be7ff}
 .nb-loop-title {font-size:13px;margin-bottom:9px}
 .nb-loop-title span {font-size:11px;white-space:nowrap;color:#b8cde7}
-.nb-wave {position:relative;margin-inline:16px;height:42px;background:linear-gradient(90deg,transparent var(--from),#24537466 var(--from) var(--to),transparent var(--to))}
+.nb-wave {position:relative;margin-inline:16px;height:44px;background:linear-gradient(90deg,transparent var(--from),#24537466 var(--from) var(--to),transparent var(--to))}
 .nb-wave svg {width:100%;height:100%;fill:#415575;color:#6eebff;display:block}
 /* The grip faces out of the range, leaving both handles operable even at three seconds. */
 .nb-wave input {
-  position:absolute; top:0; width:calc(100% + 16px); height:42px; appearance:none;
+  position:absolute; top:0; width:calc(100% + 16px); height:44px; appearance:none;
   background:transparent; pointer-events:none; margin:0; padding:0; touch-action:none;
   --handle:linear-gradient(90deg,#549fc5,#c6faff 48%,#72daf8);
 }
 #nb-loop-left {left:-16px;--r:7px 1px 1px 7px}
 #nb-loop-right {left:0;--r:1px 7px 7px 1px}
 .nb-wave input::-webkit-slider-thumb {
-  appearance:none;pointer-events:auto;cursor:ew-resize;width:16px;height:42px;
+  appearance:none;pointer-events:auto;cursor:ew-resize;width:16px;height:44px;
   border:1px solid #affdff;border-radius:var(--r);
   background:linear-gradient(90deg,#194361 1px,transparent 1px 3px,#194361 3px) center / 4px 14px no-repeat,var(--handle);
   box-shadow:0 1px 4px #030618
 }
 .nb-wave input::-moz-range-thumb {
-  pointer-events:auto;cursor:ew-resize;width:16px;height:42px;box-sizing:border-box;
+  pointer-events:auto;cursor:ew-resize;width:16px;height:44px;box-sizing:border-box;
   background:var(--handle);border-radius:var(--r)
 }
 .nb-loop-scale {font-size:10px;color:#9bb3d0;margin:6px 0 13px;}
@@ -109,7 +109,7 @@
   .nb-rank-cover {min-height:81px;gap:8px;padding:4px 10px}
   .nb-rank-stats {padding-bottom:10px}
   .nb-league .nb-menu-body {gap:10px}
-  .nb-league summary.nb-btn {min-height:41px;padding-inline:12px;font-size:13px}
+  .nb-league summary.nb-btn {min-height:44px;padding-inline:12px;font-size:13px}
   .nb-daily {gap:6px}
   .nb-league-brief {font-size:11.5px}
   .nb-practice-content {padding:13px 10px}

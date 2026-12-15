@@ -78,10 +78,8 @@
   background:#141b2d; color:#a9b9d0; opacity:1; filter:none;
   box-shadow:inset 0 0 0 1px #2e3b52; text-shadow:none;
 }
-.nb-panel .nb-shop-row .nb-btn, .nb-panel .nb-btn.nb-sec-btn, .nb-panel .nb-btn.nb-buy-pill,
-.nb-studio .nb-fx-sections button, .nb-panel .nb-fx-options button, .nb-panel .nb-beam-levels button,
-.nb-panel .nb-menu-body .nb-fx-header button.nb-btn, .nb-panel .nb-menu-body .nb-fx-hint button.nb-btn,
-.nb-cast-pass summary, .nb-panel .nb-cast-choice .nb-btn, .nb-result-actions .nb-btn { min-height:44px; }
+.nb-panel .nb-btn, .nb-panel .nb-btn.nb-buy-pill, .nb-cast-pass summary,
+.nb-result-actions .nb-btn { min-height:44px; }
 .nb-cast-pass summary {line-height:44px}
 .nb-panel .nb-studio-tabs {flex:none}
 .nb-panel .nb-menu-head h3,.nb-panel .nb-menu-head h3 span {min-width:0}
@@ -104,6 +102,9 @@
 .nb-menu-body .nb-buy-pill {min-height:44px;padding:7px 10px; font-size:12px; flex:none}
 .nb-menu-body .nb-fx-header .nb-btn,.nb-menu-body .nb-fx-hint .nb-btn {min-height:44px;font-size:11px}
 .nb-menu-body .nb-fx-options button,.nb-menu-body .nb-beam-levels button {font-size:11px;min-height:44px}
+@media(max-width:360px) {
+  .nb-menu-body .nb-beam-levels {grid-template-columns:repeat(3,minmax(44px,1fr))}
+}
 .nb-menu-body .nb-buy-pill:disabled {color:#c9d6ec;background:#0c1527;opacity:1!important;text-shadow:none;filter:none}
 .nb-menu-body .nb-buy-pill.gold:disabled,.nb-pass-head span:last-child,.nb-pass .nb-menu-value {color:#ffd590}
 .nb-pass-head,.nb-menu-body .nb-pass-tier { display:grid;grid-template-columns:58px minmax(0,1fr) minmax(0,1.28fr);gap:7px;text-align:center; padding:8px; }
@@ -124,7 +125,7 @@
 .nb-settings .nb-menu-body,.nb-profile .nb-menu-body {gap:15px;}
 .nb-settings .nb-slider-row {gap:6px;color:var(--ink);font-size:14px;font-weight:700;}
 .nb-slider-row strong {color:var(--ice)}
-.nb-slider-row input {height:30px;touch-action:pan-y;accent-color:var(--ice)}
+.nb-slider-row input {height:44px;touch-action:pan-y;accent-color:var(--ice)}
 .nb-cal-keys .nb-btn {padding-inline:3px; font-size:13px}
 .nb-settings #nb-cal-msg {font-size:12px!important;line-height:1.5;color:#b6c7de!important;}
 .nb-profile-id {gap:12px; background:linear-gradient(90deg,#0e182c 26%,#0e182c45),url('./art/pulse-stage-lobby-v1.png') center 49% / cover; padding:16px 13px;border-radius:14px; }
@@ -189,7 +190,7 @@
 .nb-store-title {color:var(--sub);font-weight:750;font-size:13px;letter-spacing:-.2px;margin:3px 0 -2px}
 .nb-menu-body .nb-shop-name .nb-icon {width:15px;height:15px;color:#89e8ff}
 .nb-menu-body .nb-shop-desc {margin-top:2px;}
-.nb-settings .nb-slider-row input {appearance:none;background:none; height:34px}
+.nb-settings .nb-slider-row input {appearance:none;background:none; height:44px}
 .nb-slider-row input::-webkit-slider-runnable-track {height:7px;background:linear-gradient(#040911,#111d33);box-shadow:0 1px #617498; border-radius:4px}
 .nb-slider-row input::-webkit-slider-thumb {
   appearance:none; margin-top:-8px; width:24px; height:23px; border:1px solid #d6f6ff; border-radius:8px;
@@ -207,7 +208,6 @@
 .nb-pack-panel .nb-fx-hint {font-size:11.5px;color:#bfcee3;letter-spacing:-.15px}
 .nb-pack-panel .nb-fx-stage {background:#0b1121}
 .nb-pack-panel .nb-fx-stage canvas {max-height:36dvh;object-fit:cover;object-position:50% 81%}
-.nb-pack-panel .nb-fx-offer .nb-buy-pill {min-height:40px}
 .nb-pack-panel [data-preview=lumina_veil][aria-pressed=true] {
   --lip:#23756c;--light:#bcfff5;background:linear-gradient(174deg,#dbfff2,#6eead5 68%,#36c8c8);color:#07302f
 }
@@ -271,7 +271,7 @@
 .nb-cast-feature {height:100%;width:auto;object-fit:contain;max-width:100%}
 .nb-cast-choice {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .nb-cast-choice label {font-size:12px;font-weight:750;color:var(--sub)}
-.nb-cast-choice select {width:100%;display:block;margin-top:5px;min-height:42px;color:#f5faff;background:#1b2e4d;border:1px solid #afdbff4d;border-radius:10px;padding-inline:6px;cursor:pointer;font-size:14px;font-weight:700}
+.nb-cast-choice select {width:100%;display:block;margin-top:5px;min-height:44px;color:#f5faff;background:#1b2e4d;border:1px solid #afdbff4d;border-radius:10px;padding-inline:6px;cursor:pointer;font-size:14px;font-weight:700}
 .nb-menu-body .nb-cast-choice .nb-btn {padding:9px 3px;letter-spacing:-.2px;font-size:13px;white-space:nowrap;word-break:keep-all;min-height:44px}
 .nb-cast-choice button:disabled {opacity:1;color:#addde7;filter:none;background:linear-gradient(#2c4159,#1e293f);box-shadow:inset 0 1px 0 #92cfff30;cursor:default}
 .nb-cast-caption,.nb-cast-pass {color:var(--sub);font-size:12px;line-height:1.5;word-break:keep-all}

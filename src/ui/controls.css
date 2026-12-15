@@ -218,7 +218,7 @@
 /* The start key has a deep red edge and a pair of grip marks on its shoulders. */
 .nb-play-btn {
   position:relative; display:flex; justify-content:center; align-items:center;
-  width:100%; min-height:43px; padding:12px 8px; border-radius:13px; gap:7px;
+  width:100%; min-height:44px; padding:12px 8px; border-radius:13px; gap:7px;
   font-size:16px; font-weight:900; letter-spacing:.2px; color:white;
   text-shadow:0 1px 2px #710a35b0;
   --lip:#971638; --depth:4px; --light:#fff3dbe6; --bloom:#ff315436;
@@ -403,7 +403,7 @@ html[data-edition] .nb-login .nb-welcome { gap:15px; padding:24px 17px; }
 .nb-fx-panel { display:grid; grid-template-columns:minmax(0,1fr); gap:9px; }
 .nb-beam-stage { background:url('./art/eclipse-arena.png') center 46% / cover #080b1b; }
 .nb-beam-levels {
-  display:grid; grid-template-columns:1.9fr repeat(5,minmax(0,1fr)); gap:4px;
+  display:grid; grid-template-columns:minmax(58px,1.9fr) repeat(5,minmax(44px,1fr)); gap:4px;
   margin-bottom:3px;
 }
 .nb-beam-levels button { font-size:10px; font-weight:850; padding:7px 0; border-radius:7px; }
