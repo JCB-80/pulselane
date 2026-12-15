@@ -16,4 +16,15 @@ ios/DerivedData/
 ios/**/*.xcuserstate
 ios/**/xcuserdata/
 ios/*.xcarchive/
-ios/*.ipa
+*.ipa
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.xcresult/
+*.xcuserstate
+ios/**/__pycache__/

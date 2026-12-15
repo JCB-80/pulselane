@@ -18,4 +18,4 @@
 
 ## iPhone
 
-[빌드 방법과 기기별 확인 항목](ios/README.md)을 참고하세요. `npm run build:ios`가 iOS 전용 음원과 화면을 `ios/Web/`에 준비합니다. Xcode에서 `MADHAND` 또는 `MADHAND-Legacy` 구성을 선택합니다.
+[수동 Codemagic 검사](codemagic.yaml)와 [실행 조건 및 기기별 확인 범위](ios/README.md)를 참고하세요. `npm run build:ios`가 iOS 전용 음원과 화면을 `ios/Web/`에 준비합니다. Xcode에서 `MADHAND` 또는 `MADHAND-Legacy` 구성을 선택합니다.

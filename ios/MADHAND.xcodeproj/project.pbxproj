@@ -15,6 +15,7 @@
 		4D414448414E44000000006B /* Web */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000007 /* Web */; };
 		4D414448414E44000000006C /* InfoPlist.strings */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000008 /* InfoPlist.strings */; };
 		4D414448414E44000000006D /* Localizable.strings */ = {isa = PBXBuildFile; fileRef = 4D414448414E440000000009 /* Localizable.strings */; };
+		4D414448414E4400000000A1 /* MADHANDUITests.swift */ = {isa = PBXBuildFile; fileRef = 4D414448414E4400000000A2; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,18 +34,28 @@
 		4D414448414E44000000005B /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/Localizable.strings; sourceTree = "<group>"; };
 		4D414448414E44000000005C /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
 		4D414448414E44000000000C /* MADHAND.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MADHAND.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4D414448414E4400000000A2 /* MADHANDUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/MADHANDUITests.swift; sourceTree = "<group>"; };
+		4D414448414E4400000000A3 /* MADHANDUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MADHANDUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
-		4D414448414E440000000014 /* Root */ = {isa = PBXGroup; children = ( 4D414448414E440000000015, 4D414448414E440000000007, 4D414448414E440000000016, ); sourceTree = "<group>"; };
+		4D414448414E440000000014 /* Root */ = {isa = PBXGroup; children = ( 4D414448414E440000000015, 4D414448414E440000000007, 4D414448414E4400000000A2, 4D414448414E440000000016, ); sourceTree = "<group>"; };
 		4D414448414E440000000015 /* App */ = {isa = PBXGroup; children = ( 4D414448414E440000000000, 4D414448414E440000000001, 4D414448414E440000000002, 4D414448414E440000000003, 4D414448414E440000000004, 4D414448414E440000000005, 4D414448414E440000000006, 4D414448414E440000000008, 4D414448414E440000000009, ); path = App; sourceTree = "<group>"; };
-		4D414448414E440000000016 /* Products */ = {isa = PBXGroup; children = ( 4D414448414E44000000000C, ); name = Products; sourceTree = "<group>"; };
+		4D414448414E440000000016 /* Products */ = {isa = PBXGroup; children = ( 4D414448414E44000000000C, 4D414448414E4400000000A3, ); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXVariantGroup section */
 		4D414448414E440000000008 /* InfoPlist.strings */ = {isa = PBXVariantGroup; children = ( 4D414448414E440000000050, 4D414448414E440000000051, 4D414448414E440000000052, ); name = InfoPlist.strings; sourceTree = "<group>"; };
 		4D414448414E440000000009 /* Localizable.strings */ = {isa = PBXVariantGroup; children = ( 4D414448414E44000000005A, 4D414448414E44000000005B, 4D414448414E44000000005C, ); name = Localizable.strings; sourceTree = "<group>"; };
 /* End PBXVariantGroup section */
+
+/* Begin PBXContainerItemProxy section */
+		4D414448414E4400000000A4 /* MADHAND proxy */ = {isa = PBXContainerItemProxy; containerPortal = 4D414448414E440000000023; proxyType = 1; remoteGlobalIDString = 4D414448414E44000000001E; remoteInfo = MADHAND; };
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		4D414448414E4400000000A5 /* MADHAND dependency */ = {isa = PBXTargetDependency; target = 4D414448414E44000000001E; targetProxy = 4D414448414E4400000000A4; };
+/* End PBXTargetDependency section */
 
 /* Begin PBXNativeTarget section */
 		4D414448414E44000000001E /* MADHAND */ = {
@@ -58,12 +69,23 @@
 			productReference = 4D414448414E44000000000C /* MADHAND.app */;
 			productType = "com.apple.product-type.application";
 		};
+		4D414448414E4400000000A0 /* MADHANDUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4D414448414E4400000000A6;
+			buildPhases = ( 4D414448414E4400000000A7, 4D414448414E4400000000A8, 4D414448414E4400000000A9, );
+			buildRules = ();
+			dependencies = ( 4D414448414E4400000000A5, );
+			name = MADHANDUITests;
+			productName = MADHANDUITests;
+			productReference = 4D414448414E4400000000A3;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
 		4D414448414E440000000023 /* Project object */ = {
 			isa = PBXProject;
-			attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1540; LastUpgradeCheck = 1540; };
+			attributes = { TargetAttributes = { 4D414448414E4400000000A0 = { TestTargetID = 4D414448414E44000000001E; }; }; BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1540; LastUpgradeCheck = 1540; };
 			buildConfigurationList = 4D414448414E440000000028;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
@@ -73,7 +95,7 @@
 			productRefGroup = 4D414448414E440000000016;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = ( 4D414448414E44000000001E, );
+			targets = ( 4D414448414E44000000001E, 4D414448414E4400000000A0, );
 		};
 /* End PBXProject section */
 
@@ -84,6 +106,7 @@
 			files = ( 4D414448414E440000000064, 4D414448414E440000000065, 4D414448414E440000000066, 4D414448414E440000000067, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4D414448414E4400000000A7 /* UI Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 4D414448414E4400000000A1, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -93,6 +116,7 @@
 			files = ();
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4D414448414E4400000000A8 /* UI Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXResourcesBuildPhase section */
@@ -102,6 +126,7 @@
 			files = ( 4D414448414E440000000069, 4D414448414E44000000006A, 4D414448414E44000000006B, 4D414448414E44000000006C, 4D414448414E44000000006D, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4D414448414E4400000000A9 /* UI Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
@@ -213,11 +238,54 @@
 			};
 			name = Legacy;
 		};
+		4D414448414E4400000000B0 /* UI Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks");
+				PRODUCT_BUNDLE_IDENTIFIER = com.haman.madhand.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = MADHAND;
+			};
+			name = Debug;
+		};
+		4D414448414E4400000000B1 /* UI Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks");
+				PRODUCT_BUNDLE_IDENTIFIER = com.haman.madhand.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = MADHAND;
+			};
+			name = Release;
+		};
+		4D414448414E4400000000B2 /* UI Legacy */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks");
+				PRODUCT_BUNDLE_IDENTIFIER = com.haman.madhand.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = MADHAND;
+			};
+			name = Legacy;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
 		4D414448414E440000000028 /* Project */ = {isa = XCConfigurationList; buildConfigurations = ( 4D414448414E440000000032, 4D414448414E440000000033, 4D414448414E440000000034, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		4D414448414E440000000029 /* Target */ = {isa = XCConfigurationList; buildConfigurations = ( 4D414448414E44000000003C, 4D414448414E44000000003D, 4D414448414E44000000003E, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		4D414448414E4400000000A6 /* UI tests */ = {isa = XCConfigurationList; buildConfigurations = ( 4D414448414E4400000000B0, 4D414448414E4400000000B1, 4D414448414E4400000000B2, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = 4D414448414E440000000023 /* Project object */;

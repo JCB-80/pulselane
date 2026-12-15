@@ -3,6 +3,14 @@ import WebKit
 
 /// Stable origin for WKWebsiteDataStore and the game save. No network or local server.
 final class GameAssets: NSObject, WKURLSchemeHandler {
+    // Only the configured entry page can have a query (simulator UI tests).
+    let entry: URL
+
+    init(entry: URL) {
+        self.entry = entry
+        super.init()
+    }
+
     private let directory = Bundle.main.resourceURL?.appendingPathComponent("Web", isDirectory: true)
         .resolvingSymlinksInPath()
     private let types = [
@@ -13,7 +21,7 @@ final class GameAssets: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let root = directory, let url = task.request.url,
               url.scheme == "madhand", url.host == "app", task.request.httpMethod == "GET",
-              url.query == nil, let mime = types[url.pathExtension] else {
+              (url.query == nil || url == entry), let mime = types[url.pathExtension] else {
             task.didFailWithError(URLError(.unsupportedURL))
             return
         }

@@ -25,7 +25,17 @@ for name, config in (("MADHAND", "Release"), ("MADHAND-Legacy", "Legacy")):
     scheme = ET.parse(project / "xcshareddata" / "xcschemes" / (name + ".xcscheme"))
     assert scheme.find("ArchiveAction").attrib["buildConfiguration"] == config
     for ref in scheme.iter("BuildableReference"):
-        assert ref.attrib["BlueprintIdentifier"] + " /* MADHAND */ = {" in pbx
+        assert ref.attrib["BlueprintIdentifier"] + " /* " + ref.attrib["BlueprintName"] + " */ = {" in pbx
+
+# Only the main scheme runs UI tests. There must still be just one game target.
+assert pbx.count('productType = "com.apple.product-type.application";') == 1
+assert pbx.count('productType = "com.apple.product-type.bundle.ui-testing";') == 1
+assert (root / "Tests/MADHANDUITests.swift").is_file()
+tests = ET.parse(project / "xcshareddata/xcschemes/MADHAND.xcscheme").findall(
+    "./TestAction/Testables/TestableReference[@skipped='NO']/BuildableReference"
+)
+assert len(tests) == 1 and tests[0].attrib["BlueprintName"] == "MADHANDUITests"
+assert tests[0].attrib["BlueprintIdentifier"] + " /* MADHANDUITests */ = {" in pbx
 
 info = plistlib.loads((app / "Info.plist").read_bytes())
 assert len(info["UISupportedInterfaceOrientations"]) == 4

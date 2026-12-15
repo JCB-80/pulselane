@@ -5,7 +5,7 @@ import AVFoundation
 final class GameViewController: UIViewController, WKNavigationDelegate {
     private var web: WKWebView!
     private var retry: UIButton!
-    private let home = URL(string: "madhand://app/index.html")!
+    private var home = URL(string: "madhand://app/index.html")!
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
 
@@ -16,8 +16,8 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
         config.websiteDataStore = .default()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
-        config.setURLSchemeHandler(GameAssets(), forURLScheme: "madhand")
-        config.userContentController.add(LeagueBridge(), name: "madhandLeague")
+        configureGame(config)
+        config.setURLSchemeHandler(GameAssets(entry: home), forURLScheme: "madhand")
 
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
@@ -60,6 +60,32 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(audioChanged(_:)),
                                                name: AVAudioSession.interruptionNotification, object: audio)
         loadGame()
+    }
+
+    private func configureGame(_ config: WKWebViewConfiguration) {
+        #if DEBUG && targetEnvironment(simulator)
+        if let fixture = ProcessInfo.processInfo.environment["MADHAND_SIM_TEST"],
+           ["tour", "finale"].contains(fixture) {
+            // Keep test progress in memory. The league message handler is never installed here.
+            config.websiteDataStore = .nonPersistent()
+            home = URL(string: "madhand://app/index.html?lang=en&autoplay=1")!
+            if fixture == "finale" {
+                let progress = """
+                    localStorage.setItem("neon_bounce_overdrive_save_v1", JSON.stringify({
+                        clearedStages: Array.from({length: 24}, (_, i) => i + 1),
+                        unlockedHitEffects: ["neon_ring", "stellar_wings"],
+                        equippedHitEffect: "stellar_wings",
+                        unlockedPerformancePacks: ["lumina_veil"],
+                        equippedPerformancePack: "lumina_veil"
+                    }));
+                    """
+                config.userContentController.addUserScript(WKUserScript(
+                    source: progress, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            }
+            return
+        }
+        #endif
+        config.userContentController.add(LeagueBridge(), name: "madhandLeague")
     }
 
     @objc private func loadGame() {
