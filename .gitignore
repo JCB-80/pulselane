@@ -23,8 +23,15 @@ ios/*.xcarchive/
 *.keystore
 *.p8
 *.p12
+*.pem
+*.key
+*.pfx
 *.cer
 *.mobileprovision
+*.provisionprofile
+.env
+.env.local
+.env.*.local
 *.xcresult/
 *.xcuserstate
 ios/**/__pycache__/

@@ -63,7 +63,20 @@ final class MADHANDUITests: XCTestCase {
             let changed = XCTNSPredicateExpectation(predicate: resized, object: web)
             XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
             XCTAssertTrue(exit.isHittable)
-            XCTAssertTrue(combo.waitForExistence(timeout: 8))
+            XCTAssertTrue(combo.waitForExistence(timeout: 8), "Combo missing after rotation")
+            // Sample after the resize: an earlier combo could advance while
+            // rotation starts, then remain frozen when the new frame appears.
+            let afterResize = Int(combo.label.split(separator: " ").first ?? "") ?? 0
+            XCTAssertGreaterThan(afterResize, 0)
+            let progressed = NSPredicate { _, _ in
+                guard combo.exists,
+                      let first = combo.label.split(separator: " ").first,
+                      let current = Int(first) else { return false }
+                return current > afterResize
+            }
+            let continued = XCTNSPredicateExpectation(predicate: progressed, object: web)
+            XCTAssertEqual(XCTWaiter.wait(for: [continued], timeout: 12), .completed,
+                           "Autoplay combo did not advance after rotation")
             capture("stage-25-rotated")
         }
         exit.tap()
