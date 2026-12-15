@@ -18,6 +18,18 @@ const server=http.createServer((req,res)=>{
 });
 const tracks=JSON.parse(fs.readFileSync(path.join(root,'tracks.json'),'utf8'));
 assert.equal(tracks.length,25);
+const isTrack=url=>url.pathname.startsWith('/music/')&&url.pathname.endsWith('.mp3');
+for(const key of ['crazy','god']){
+  const cue='sfx/'+key+'-hand.mp3';
+  assert.deepEqual(fs.readFileSync(path.join(root,cue)),fs.readFileSync(path.join(__dirname,'../../public',cue)));
+}
+const wardrobe=fs.readdirSync(path.join(root,'art','cast')).filter(f=>f.endsWith('.js'));
+assert.equal(wardrobe.length,19);
+for(const name of wardrobe){
+  const script=fs.readFileSync(path.join(root,'art','cast',name),'utf8');
+  const model=JSON.parse(script.slice(script.indexOf('=')+1,-1));
+  assert.deepEqual(Buffer.from(model,'base64'),fs.readFileSync(path.join(__dirname,'../../public/art/cast',name.replace(/\.js$/,'.glb'))));
+}
 for(const t of tracks){
   assert.match(t.path,/\.mp3$/);
   assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,t.path))).digest('hex'),t.sha256);
@@ -39,7 +51,7 @@ async function run(engine,origin,legacy,gpu=false){
     page.on('pageerror',e=>{errors.push(e.message);console.log(name,'ERROR',e.message.slice(0,230))});
     await page.route('**/*',route=>{
       const url=new URL(route.request().url());
-      if(url.pathname.endsWith('.mp3'))music.push(url.pathname);
+      if(isTrack(url))music.push(url.pathname);
       return url.origin===origin?route.continue():route.abort();
     });
     await page.addInitScript(legacy=>{
@@ -179,7 +191,7 @@ async function offlineTouch(origin,resize=false){
     await page.route('**/*',route=>{
       const url=new URL(route.request().url());
       if(url.origin!==origin || url.pathname==='/api/league')return route.abort();
-      if(url.pathname.endsWith('.mp3') && ++attempts===1)return route.abort();
+      if(isTrack(url) && ++attempts===1)return route.abort();
       return route.continue();
     });
     await page.addInitScript(resize=>{
@@ -270,7 +282,7 @@ async function viewportPlayback(origin, stage){
     page.on('pageerror',err=>errors.push(err.message));
     await page.route('**/*',route=>{
       const url=new URL(route.request().url());
-      if(url.pathname.endsWith('.mp3'))music.push(url.pathname);
+      if(isTrack(url))music.push(url.pathname);
       return url.origin===origin?route.continue():route.abort();
     });
     const probe=fs.readFileSync(path.join(__dirname,'duo-probe.js'),'utf8');

@@ -1,7 +1,9 @@
+import {HandVoices} from '../audio/HandVoices.ts';
 import { GAME_CONFIG } from '../config/gameConfig.ts';
 
 export class AudioMasterClock {
   private ctx: AudioContext | null = null;
+  voices?:HandVoices;
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private musicFilter: BiquadFilterNode | null = null;
@@ -49,7 +51,8 @@ export class AudioMasterClock {
 
       this.musicFilter.connect(this.musicPunchEq);
       this.musicPunchEq.connect(this.musicGain);
-      this.musicGain.connect(this.masterGain);
+      this.voices=new HandVoices(this.ctx,this.masterGain);
+      this.musicGain.connect(this.voices.backing);
     }
     if (this.ctx.state !== 'running') {
       void this.ctx.resume().catch(() => {});
@@ -126,6 +129,7 @@ export class AudioMasterClock {
   }
 
   stop(): void {
+    this.voices?.stop();
     if (this.musicSource) {
       try {
         this.musicSource.stop();

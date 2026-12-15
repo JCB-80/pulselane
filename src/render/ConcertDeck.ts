@@ -1,3 +1,4 @@
+import { StageCast } from './StageCast';
 import * as T from 'three';
 import { ConcertLasers } from './ConcertLasers';
 import type { SekaiRenderState } from './SekaiStageRenderer';
@@ -28,6 +29,7 @@ export class ConcertDeck {
   private readonly flights=new Map<WingId,StellarWings>();
   wingStatus(id:WingId){return this.flights.get(id)?.status??'loading'}
   private crowd?:FrontRow;
+  private cast?:StageCast;
   private readonly rack=new NoteRack(this.scene,this.bloom);
   private readonly back=new T.DirectionalLight(0xffc792,2.6);
   private shaderFailure=false;
@@ -166,6 +168,7 @@ export class ConcertDeck {
     this.renderer.render(this.scene,this.camera);
     if(this.shaderFailure)return false;
     if(decor.includes('woofer_speaker'))this.ground(ctx,w,h,lens);
+    if(st.cast&&!st.isLobby)(this.cast??=new StageCast()).draw(this.renderer,st,w,h,origin,reduced);
     ctx.drawImage(this.renderer.domElement,0,0,w,h);
     return true;
   }

@@ -1,3 +1,4 @@
+import type {Performance as CastPerformance} from './StageCast';
 import { drawLaserFan } from './ConcertLasers';
 import { TouringStack } from './TouringStack';
 import { PerformancePreview, type PackPreview } from './PerformancePreview';
@@ -33,6 +34,7 @@ interface SparkParticle {
 }
 
 export interface SekaiRenderState {
+  cast?:CastPerformance;
   songTimeSec: number;
   songProgress?: number;
   beat: number;

@@ -20,3 +20,6 @@ plutil -lint "$app/Info.plist"
 test -s "$app/Web/index.html"
 test -s "$app/Web/madhand.js"
 test "$(find "$app/Web/music" -type f -name '*.mp3' | wc -l | tr -d ' ')" = 25
+test -s "$app/Web/sfx/crazy-hand.mp3"
+test -s "$app/Web/sfx/god-hand.mp3"
+test "$(find "$app/Web/art/cast" -type f -name '*.js' | wc -l | tr -d ' ')" = 19

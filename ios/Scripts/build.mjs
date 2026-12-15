@@ -1,3 +1,4 @@
+import {CAST} from '../../src/config/cast.ts';
 // Run from any working directory with Node 22.18+ and FFmpeg (libmp3lame).
 import {build} from 'esbuild';
 import {BUILTIN_TRACKS as tracks,WING_MODELS} from '../../src/config/gameConfig.ts';
@@ -18,16 +19,26 @@ const appleConfig=tracks.reduce((source,track)=>{
   if(!source.includes(track.audioUrl)) throw Error('Missing track path '+track.id);
   return source.replaceAll(track.audioUrl,audio(track.audioUrl));
 },config);
+mkdirSync(join(out,'sfx'),{recursive:true});
+for(const cue of ['crazy-hand.mp3','god-hand.mp3']){
+  copyFileSync(join(root,'public/sfx',cue),join(out,'sfx',cue));
+}
 mkdirSync(join(out,'art'),{recursive:true});
 for(const art of ['concert-sets','eclipse-arena','pulse-stage-lobby-v1','sunset-arena','touring-stack']){
   copyFileSync(join(root,'public/art',art+'.png'),join(out,'art',art+'.png'));
+}
+// Read one character at a time on madhand://app. No local cross-file XHR.
+mkdirSync(join(out,'art/cast'),{recursive:true});
+for(const [name] of CAST){
+  const data=read(join(root,'public/art/cast',name+'.glb')).toString('base64');
+  write(join(out,'art/cast',name+'.js'),'window.madhandCastFiles['+JSON.stringify(name)+']="'+data+'";');
 }
 // A classic script also works on early WKWebView. Do not inject Vite's
 // module preload code, which assumes fetch on every protocol.
 await build({
   absWorkingDir:root,entryPoints:['ios/Scripts/boot.ts'],bundle:true,format:'iife',
   target:'safari12',platform:'browser',minify:true,legalComments:'eof',charset:'utf8',
-  define:{__MADHAND_FLIGHTS__:JSON.stringify(Object.fromEntries(
+  define:{__MADHAND_CAST_SCRIPTS__:"true",__MADHAND_FLIGHTS__:JSON.stringify(Object.fromEntries(
     Object.entries(WING_MODELS).map(([id,{file}])=>[id,read(join(root,'public/art',file)).toString('base64')])
   ))},
   outfile:join(out,'madhand.js'),

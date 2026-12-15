@@ -1,3 +1,4 @@
+import { isGuest, isHero, unlockedActors } from '../config/cast.ts';
 import {
   BUILTIN_TRACKS,
   GAME_CONFIG,
@@ -20,6 +21,10 @@ import {
 import type { GhostSample } from '../modes/GhostRaceMode';
 
 export interface PlayerSaveData {
+  hero:number;
+  monster:number;
+  bestCastTier:number;
+  showCast:boolean;
   gems: number;
   adFreePass: boolean;
   seasonPassPremium: boolean;
@@ -83,7 +88,12 @@ export class OfflineStorage {
         const unlockedPerformancePacks = PERFORMANCE_PACKS.filter(pack =>
           Array.isArray(parsed.unlockedPerformancePacks) && parsed.unlockedPerformancePacks.includes(pack.id)
         ).map(pack => pack.id);
+        const bestCastTier=Number.isInteger(parsed.bestCastTier)&&parsed.bestCastTier!>=0&&parsed.bestCastTier!<=5?parsed.bestCastTier!:0;
+        const heroes=unlockedActors(bestCastTier,Array.isArray(parsed.claimedPremTiers)?parsed.claimedPremTiers:[]);
         return {
+          bestCastTier,showCast:parsed.showCast!==false,
+          hero:isHero(parsed.hero)&&heroes.includes(parsed.hero)?parsed.hero:1,
+          monster:isGuest(parsed.monster)?parsed.monster:0,
           unlockedPerformancePacks,
           equippedPerformancePack: unlockedPerformancePacks.find(id => id === parsed.equippedPerformancePack) ?? null,
           unlockedRailEqs,
@@ -130,6 +140,7 @@ export class OfflineStorage {
       // ignore corrupt storage
     }
     return {
+      hero:1,monster:0,bestCastTier:0,showCast:true,
       gems: 0,
       adFreePass: false,
       seasonPassPremium: false,
@@ -181,6 +192,25 @@ export class OfflineStorage {
 
   getSave(): PlayerSaveData {
     return this.data;
+  }
+
+  private updateCast(changes:Partial<Pick<PlayerSaveData,'hero'|'monster'|'showCast'|'bestCastTier'>>){
+    if(!this.persist({...this.data,...changes}))return false;
+    Object.assign(this.data,changes);
+    return true;
+  }
+
+  noteCastTier(level:number){
+    if(Number.isInteger(level)&&level>this.data.bestCastTier&&level<=5)this.updateCast({bestCastTier:level});
+  }
+
+  setCastVisible(on:boolean){return this.updateCast({showCast:on});}
+
+  equipActor(id:number){
+    if(isGuest(id))return this.updateCast({monster:id,showCast:true});
+    const {bestCastTier,claimedPremTiers}=this.data;
+    if(!isHero(id)||!unlockedActors(bestCastTier,claimedPremTiers).includes(id))return false;
+    return this.updateCast({hero:id,showCast:true});
   }
 
   addGems(amount: number): number {

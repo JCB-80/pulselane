@@ -3,6 +3,7 @@ import { pick } from '../i18n/i18n';
 
 // Small hand-drawn faces for the physical controls. All colors are local to each SVG.
 const symbols = {
+  pause: '<path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor" stroke="none"/>',
   reset: '<path d="M20 7v5h-5M20 12a8 8 0 1 0-2.5 5.9"/><path d="m20 12-3-3"/>',
   book: '<path d="M5 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2m-2 16c0-1 .8-2 2-2h12M8.5 8h6m-6 4h4"/>',
   mail: '<rect x="2" y="5" width="20" height="15" rx="3"/><path d="m3 7 8 6q1 .8 2 0l8-6"/>',

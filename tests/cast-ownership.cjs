@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const {OfflineStorage}=require('../src/services/OfflineStorage.ts');
+let data=JSON.stringify({gems:152,highScores:{test:42},clearedStages:[1,2],claimedPremTiers:[3]});
+global.localStorage={getItem:()=>data,setItem:(k,v)=>{data=v}};
+let store=new OfflineStorage();
+assert.equal(store.getSave().hero,1);
+assert(!store.equipActor(14));assert(!store.equipActor(999));
+assert(store.equipActor(9));assert(store.equipActor(16));
+store.noteCastTier(2);assert(store.equipActor(2));
+store.noteCastTier(0);
+store=new OfflineStorage();
+assert.equal(store.getSave().hero,2);assert.equal(store.getSave().monster,16);
+assert(store.equipActor(4));assert(!store.equipActor(5));
+assert.equal(store.getSave().gems,152);assert.equal(store.getSave().highScores.test,42);
+assert.deepEqual(store.getSave().clearedStages,[1,2]);
+global.localStorage.setItem=()=>{throw Error('storage full')};
+assert(!store.equipActor(1));assert.equal(store.getSave().hero,4);
+console.log('Actor access, legacy saves, promotion, persistence failure and unchanged economy passed');

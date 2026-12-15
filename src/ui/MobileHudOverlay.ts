@@ -1,3 +1,5 @@
+import {mountCastStudio,passCastNames,portrait} from './CastStudio';
+import {castFinish} from '../gameplay/CastCues';
 import { SekaiStageRenderer } from '../render/SekaiStageRenderer';
 import { menuHead, insignia } from './MenuChrome';
 import menuStyles from './menus.css?raw';
@@ -83,7 +85,7 @@ export class MobileHudOverlay {
   private tourTrackId: string = BUILTIN_TRACKS[0].id;
   private activeModal: 'NONE' | 'SKIN' | 'SHOP' | 'PASS' | 'SETTINGS' | 'AUTH' | 'RANK' = 'NONE';
   private rankTimer=0;
-  private decorTab: 'DECORS' | 'NOTES' | 'EFFECTS' | 'SOUNDS' = 'DECORS';
+  private decorTab: 'DECORS' | 'NOTES' | 'EFFECTS' | 'SOUNDS' | 'CAST' = 'DECORS';
   private shopNotice = '';
   private judgeTimer = 0;
 
@@ -555,6 +557,7 @@ export class MobileHudOverlay {
     const save = this.storage.getSave();
     const profile = this.auth.getProfile();
     const srv = this.serverRank.getCached();
+    if(srv)this.storage.noteCastTier(srv.tier);
     if (fetchServer && this.auth.hasCompletedLogin()) void this.syncServerRank();
 
     const modeTabs: Array<{ id: GameModeId; label: string; desc: string }> = [
@@ -682,6 +685,10 @@ export class MobileHudOverlay {
         </div>`}
       </div>
     `;
+    if(this.activeModal==='NONE'&&save.showCast){
+      const badge=this.lobbyEl.querySelector('#nb-server-rank-banner');
+      if(badge&&!srv)portrait(badge,save.hero,['hello','idle','step'],'nb-cast-mini');
+    }
     const account = this.lobbyEl.querySelector<HTMLElement>('#nb-auth-btn span')!;
     account.textContent = profile.nickname.replace(/^GUEST-(\d+)$/, pick('게스트 $1','Guest $1','ゲスト $1'));
     window.AndroidAds?.setBannerVisible?.(!save.adFreePass && !srv?.vip);
@@ -804,6 +811,9 @@ export class MobileHudOverlay {
             ? `<div style="padding:7px 10px;border-radius:10px;background:rgba(250,204,21,0.18);border:1px solid rgba(250,204,21,0.55);font-size:11px;font-weight:900;color:#fde047;">${pick('프리미엄 패스 이용 중', 'Premium Season Pass Active!', 'プレミアムパス有効中！')}</div>`
             : `<div class="nb-league-brief">연주로 XP를 모아 단계별 보상을 받으세요.</div>`
         }
+        <details class="nb-cast-pass"><summary>${pick('프리미엄 캐릭터 8종','Premium cast','プレミアムキャスト')}</summary>
+          ${SEASON_PASS_TIERS.map(t=>'<p>Lv.'+t.level+' · '+passCastNames(t.level)+'</p>').join('')}
+        </details>
         <div class="nb-pass-head"><span>레벨</span><span>무료</span><span>프리미엄</span></div>
         <div class="nb-pass-list">
           ${SEASON_PASS_TIERS.map((t) => {
@@ -915,6 +925,10 @@ export class MobileHudOverlay {
         redeem:id=>this.serverRank.redeem(id),
         practice:loop=>{this.closeModal();this.cb.onPractice(track.id,this.selectedMode,loop);},
       });
+    const standings=this.serverRank.getCached();
+    if(standings)this.storage.noteCastTier(standings.tier);
+    if(save.showCast)portrait(this.modalEl.querySelector('.nb-rank-cover'),save.hero,
+      standings?.highest&&standings.rank<=3?['heart','victory']:['hello','idle'],'nb-cast-rank');
     if (this.serverRank.getCached()) {
       const poll=()=>{
         if(this.activeModal!=='RANK')return;
@@ -955,6 +969,7 @@ export class MobileHudOverlay {
         }).join('')}
       </div>`;
     const tabBody =
+      this.decorTab === 'CAST'?'<div class="nb-cast-studio"></div>':
       this.decorTab === 'DECORS'
         ? `<div class="nb-decors"></div>${ballSkinsHtml}`
         : this.decorTab === 'NOTES'
@@ -1028,6 +1043,7 @@ export class MobileHudOverlay {
           <button class="nb-btn nb-tab ${this.decorTab === 'DECORS' ? 'active' : ''}" id="nb-dtab-decors">${pick('주변', 'Stage', '演出')}</button>
           <button class="nb-btn nb-tab ${this.decorTab === 'NOTES' ? 'active' : ''}" id="nb-dtab-notes">${pick('노트', 'Notes', 'ノーツ')}</button>
           <button class="nb-btn nb-tab ${this.decorTab === 'EFFECTS' ? 'active' : ''}" id="nb-dtab-effects">${pick('이펙트', 'FX', '光柱')}</button>
+          <button class="nb-btn nb-tab ${this.decorTab === 'CAST' ? 'active' : ''}" id="nb-dtab-cast">${pick('출연진','Cast','出演者')}</button>
           <button class="nb-btn nb-tab ${this.decorTab === 'SOUNDS' ? 'active' : ''}" id="nb-dtab-sounds">${pick('키음', 'SFX', '効果音')}</button>
         </div>
         <div class="nb-menu-body">
@@ -1054,6 +1070,11 @@ export class MobileHudOverlay {
       this.decorTab = 'EFFECTS';
       this.renderSkinModal();
     });
+    this.modalEl.querySelector('#nb-dtab-cast')!.addEventListener('click',()=>{
+      this.decorTab='CAST';this.renderSkinModal();
+    });
+    const cast=this.modalEl.querySelector<HTMLElement>('.nb-cast-studio');
+    if(cast)mountCastStudio(cast,this.storage);
     this.modalEl.querySelector('#nb-dtab-sounds')!.addEventListener('click', () => {
       this.decorTab = 'SOUNDS';
       this.renderSkinModal();
@@ -1260,8 +1281,16 @@ export class MobileHudOverlay {
     this.modalEl.querySelector('#nb-modal-close')!.addEventListener('click', () => this.closeModal());
   }
 
-  showSurvival(view:ReviveView) { survivalPanel(this.reviveEl,view); }
-  showLastChance(start:number,done:(delta:number)=>void) { lastChance(this.reviveEl,start,done); }
+  showSurvival(view:ReviveView) {
+    survivalPanel(this.reviveEl,view);
+    const save=this.storage.getSave();
+    if(save.showCast)portrait(this.reviveEl.querySelector('.nb-life-title'),save.hero,['plead','cry'],'nb-cast-life');
+  }
+  showLastChance(start:number,done:(delta:number)=>void) {
+    lastChance(this.reviveEl,start,done);
+    const save=this.storage.getSave();
+    if(save.showCast)portrait(this.reviveEl.querySelector('.nb-chance'),save.hero,['lastChance'],'nb-cast-chance');
+  }
   showShieldRestore() { this.showJudgePopup('30콤보 · 실드 회복','#82ebff',750); }
   showRunMode(label:string) { this.ingameEl.querySelector<HTMLElement>('.nb-run-mode')!.textContent=label; }
 
@@ -1356,6 +1385,12 @@ export class MobileHudOverlay {
         </div>
       </div>
     `;
+    const save=this.storage.getSave();
+    if(save.showCast){
+      const pose=castFinish(res.cleared,res.isFullCombo,res.isAllPerfect);
+      portrait(this.resultEl.querySelector('.nb-rank-emblem-wrap'),save.hero,
+        res.cleared?[pose,'heart','victory']:['sleep'],'nb-cast-award');
+    }
     // Joyful fast count-up score animation (0 -> final score in 550ms!)
     const scoreRollEl = this.resultEl.querySelector<HTMLElement>('#nb-res-score-roll')!;
     const rollStart = performance.now();
@@ -1369,6 +1404,7 @@ export class MobileHudOverlay {
 
     const receipt=this.resultEl.querySelector<HTMLElement>('#nb-season-result')!;
     if(res.settlement)void res.settlement.then(r=>{
+      if(r)this.storage.noteCastTier(r.tier);
       if(receipt.isConnected) {
         if(!r)receipt.textContent='시즌 정산 미확인';
         else {

@@ -1,3 +1,5 @@
+import {PerfectStreak} from './gameplay/PerfectStreak.ts';
+import {CastCues} from './gameplay/CastCues.ts';
 import { GAME_NAME, LANG } from './i18n/i18n';
 import { beatGuard, type BeatGuard } from './gameplay/LeagueRules';
 import type { PracticeLoop, RankedRun, Receipt } from './services/ServerRankClient';
@@ -99,6 +101,8 @@ class NeonBounceSekaiApp {
 
   private score = 0;
   private combo = 0;
+  private readonly castCues=new CastCues();
+  private readonly perfectStreak=new PerfectStreak();
   private maxCombo = 0;
   private perfects = 0;
   private greats = 0;
@@ -272,6 +276,7 @@ class NeonBounceSekaiApp {
     }
     const request = ++this.loadGeneration;
     const ctx = this.clock.ensureContext();
+    this.clock.voices?.prepare();
     let loaded;
     try {
       loaded = await this.stageTour.loadBuiltinStage(ctx, trackId);
@@ -316,6 +321,8 @@ class NeonBounceSekaiApp {
     this.loadGeneration++;
     this.stopCalibrate();
     this.activeStage = stage;
+    this.castCues.reset();
+    this.perfectStreak.reset();
     this.lastTrackId = stage.track.id;
     this.activeMode = mode;
     this.timing = { count: 0, absoluteMs: 0, fast: 0, late: 0 };
@@ -454,6 +461,7 @@ class NeonBounceSekaiApp {
     if (!this.activeStage || this.fsm.state!=='REVIVE_PROMPT') return;
     this.hp=MAX_HP;
     this.recoveringUntil=at;
+    this.castCues.signal('revive');
     // Replay a short count-in without reopening or rewarding an already judged note.
     const resume=Math.max(0,at-1.2*this.speedMult);
     this.input.setEnabled(true);
@@ -677,7 +685,15 @@ class NeonBounceSekaiApp {
     const tail=note.kind==='HOLD' && timingMs==null && note.hit;
     const delta=grade==='MISS'?1000:timingMs==null?0:Math.sign(timingMs)*Math.ceil(Math.abs(timingMs));
     this.ranked?.events.push([tail?-note.id:note.id,delta]);
+    const call=this.perfectStreak.judge(grade,tail);
+    if(call)this.clock.voices?.play(call);
     const safety=beatGuard(this.guard,grade);
+    if(safety==='shield')this.castCues.signal('shieldBreak');
+    else if(safety==='restore')this.castCues.signal('shieldRestore');
+    else if(grade==='BAD'||grade==='MISS'||grade==='GOOD')this.castCues.signal('miss');
+    else if(note.kind==='FLICK')this.castCues.signal('flick');
+    else if(grade==='GREAT')this.castCues.signal('great');
+    else if(this.combo===0||this.combo%8===4)this.castCues.signal('perfect');
     if (grade === 'MISS' || grade === 'BAD') {
       // A shield protects life and the live streak, never the training record or AP title.
       if (grade === 'BAD') this.bads++;
@@ -944,13 +960,20 @@ class NeonBounceSekaiApp {
       ghostDelta,
     });
 
+    const beat=beatAt(stage.grid,songTime);
+    const bpm=stage.track.bpm*this.speedMult/this.baseSpeedMult;
+    const save=this.storage.getSave();
     this.renderer.renderFrame(dtSec, {
+      cast:save.showCast?{
+        hero:save.hero,monster:save.monster||(stage.track.stageNo%2?16:15),dt:dtSec,
+        ...this.castCues.sample(beat,bpm,this.combo,this.fever.isActive(),heldLanes.some(Boolean)),
+      }:undefined,
       songTimeSec: songTime,
       songProgress: songTime / duration,
-      beat: beatAt(stage.grid, songTime),
+      beat,
       musicLevel: musicLevel(stage.buffer, songTime),
       grid: stage.grid,
-      bpm: stage.track.bpm * this.speedMult / this.baseSpeedMult,
+      bpm,
       spectrum: readSpectrum(stage.buffer,songTime,this.speedMult,this.spectrum),
       performancePack: this.storage.getSave().equippedPerformancePack,
       railEq: this.storage.getSave().equippedRailEq,
