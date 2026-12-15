@@ -1,0 +1,69 @@
+/* Use an inner bleed so that fractional device pixels never sample a neighbouring image. */
+.mh-art, .mh-product-art, .mh-goods { display:block; position:relative; overflow:hidden; }
+.mh-art::before, .mh-goods::before {
+  content:""; position:absolute; top:-1.5%; right:-1.5%; bottom:-1.5%; left:-1.5%;
+  background:url('./art/track-sleeves.png') var(--x) var(--y) / 500% 500% no-repeat;
+}
+.mh-goods::before {
+  background-image:url('./art/store-art.png');
+  background-size:300% 300%;
+}
+.mh-goods.mh-prop::before {background-image:url('./art/studio-art.png');}
+.mh-product-art .mh-goods { width:100%; height:auto; padding-top:100%; }
+.mh-product-art { mix-blend-mode:screen; pointer-events:none; }
+.mh-notice:empty {display:none}
+.mh-sleeve { position:relative; pointer-events:none; }
+.mh-record { width:100%; padding-top:74%; position:relative; }
+.mh-cover, .mh-vinyl {
+  position:absolute; width:74%; height:100%; top:0;
+  box-shadow:0 16px 25px -8px #03040dcc, 0 3px 4px #0008;
+}
+.mh-cover {
+  left:0; border-radius:3%; background:#172034;
+  transform:rotate(-4deg);
+}
+.mh-cover::after {
+  content:""; position:absolute; top:0; right:0; bottom:0; left:0;
+  background:linear-gradient(102deg,#fff2,transparent 32%,#fff1 46%,transparent 48%),
+             linear-gradient(90deg,#12223755,#ffffff78 1%,#04071680 1.7%,transparent 3.6%);
+  box-shadow:inset 0 0 0 1px #ffffff5e,inset 0 1.4px 1px #fff6;
+  border-radius:inherit;
+}
+.mh-cover span {
+  display:flex; position:absolute; left:6%; bottom:6%; width:15%; padding:1% 2%;
+  border-radius:3px; background:#070a1aab; box-shadow:inset 0 0 0 .7px #fff6;
+}
+.mh-cover span .nb-icon { width:100%; height:auto; }
+.mh-vinyl {
+  border-radius:50%; right:0; transform:scale(.965);
+  border:1px solid #767b89; background-color:#0c0c13;
+  background-image:
+    radial-gradient(circle, transparent 65%, #050710 66%, #7c889e 67%, #0c0b12 68%),
+    repeating-radial-gradient(circle,#dfedf918 0 .65px,#0006 1px 1.6px,transparent 2px 2.6px),
+    conic-gradient(from 16deg,#060710,#323448 15deg,#080912 27deg,#0b0b12 48deg,#547c92 66deg,
+                    #20202b 74deg,#0e0c14 82deg,#201c27 106deg,#975470 118deg,#080811 148deg,#080811);
+}
+.mh-vinyl .mh-art {
+  border:2px solid #0b0b13; border-radius:50%; position:absolute;
+  top:30%; bottom:30%; right:30%; left:30%;
+  box-shadow:0 0 0 3px #05060a,0 0 0 5px #ffffff21;
+}
+.mh-vinyl .mh-art::after {
+  content:""; position:absolute; top:43%; left:43%; width:14%; height:14%; border-radius:50%;
+  background:#070717; box-shadow:0 1px #fff8,inset 0 0 0 1px #f6fdff55;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .mh-vinyl .mh-art {animation:mh-spin 12s linear infinite;}
+  .mh-record {animation:mh-needle .32s cubic-bezier(.25,.75,.26,1) both;}
+  .nb-lobby[inert] .mh-vinyl .mh-art {animation-play-state:paused}
+}
+@keyframes mh-spin {to{transform:rotate(360deg)}}
+@keyframes mh-needle {from{transform:translateY(5px) scale(.97);opacity:.4}to{transform:none;opacity:1}}
+
+#hud-root .nb-login button:focus-visible, #hud-root .nb-lobby button:focus-visible,
+#hud-root .nb-store button:focus-visible, #hud-root .nb-store summary:focus-visible {
+  outline:2px solid #a9fff4;outline-offset:-3px;
+}
+@media(prefers-reduced-motion: reduce){
+  #hud-root .mh-profiles button.nb-btn.nb-down {transform:none; transition:none}
+}

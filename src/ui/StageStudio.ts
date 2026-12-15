@@ -4,6 +4,12 @@ import { pick, locDecor } from '../i18n/i18n';
 import { STAIR_SCALE, drawRailEq, drawEqImpact } from '../render/StageRig';
 import { paintVenue, venueArt } from '../render/StageSets';
 
+import { productArt } from './Storefront';
+
+const artIndex:Partial<Record<StageDecorId,number>> = {
+  woofer_speaker:1, club_spotlights:2, side_equalizer:3, laser_grid:4,
+  spark_fountains:5, crowd_glowsticks:6, floating_rings:7, star_warp:8,
+};
 const colors = ['#32deff', '#fc68bd','#ffbf44'];
 
 /** A short reusable demo. It never starts an actual track, spends currency or awards points. */
@@ -87,19 +93,29 @@ export function mountDecorStudio(root:HTMLElement, save:PlayerSaveData, track:Tr
     previewRig(canvas,save.equippedRailEq,track.bpm,special.id);
   };
   root.querySelector<HTMLButtonElement>('[data-decor-replay]')?.addEventListener('click',replay);
+  const refreshPrices=()=>{
+    for(const item of rows){
+      const button=root.querySelector<HTMLButtonElement>('[data-decor="'+item.id+'"]');
+      button?.classList.toggle('mh-short',!owned(item)&&item.priceGems>save.gems);
+    }
+  };
   let pending:StageDecorSpec|undefined;
   const draw=(d:StageDecorSpec,msg='')=>{
     const slot=root.querySelector<HTMLElement>('[data-slot="'+d.id+'"]')!;
     const copy=locDecor(d.id,d.name,d.desc);
     const label=active(d) ? pick('해제','Remove','外す') : owned(d) ? pick('배치','Place','配置') :
       pick(d.priceGems+'젬 구매','Buy · '+d.priceGems,d.priceGems+'ジェム');
+    const art=artIndex[d.id];
     slot.innerHTML=`<div class="nb-shop-row nb-decor-item ${active(d)?'vip':''}">
+      ${art===undefined?'':productArt(art,true)}
       <div><strong>${active(d)?'✓ ':''}${copy.name}</strong><p>${copy.desc}</p></div>
       <button type="button" class="nb-btn nb-buy-pill ${active(d)?'gold':''}" data-decor="${d.id}">${label}</button></div>
       <div class="nb-fx-hint" role="status"></div>`;
     const hint=slot.querySelector<HTMLElement>('.nb-fx-hint')!;
     hint.textContent=msg;
     const key=slot.querySelector<HTMLButtonElement>('[data-decor]')!;
+    key.classList.toggle('mh-short',!owned(d)&&d.priceGems>save.gems);
+    key.setAttribute('aria-label',copy.name+' '+label);
     key.onclick=()=>{
       if(key.disabled)return;
       if(pending && pending!==d){draw(pending);pending=undefined;}
@@ -112,6 +128,7 @@ export function mountDecorStudio(root:HTMLElement, save:PlayerSaveData, track:Tr
         if(pending!==d){
           pending=d;key.dataset.confirm='1';
           key.textContent=pick('구매 확정','Confirm','購入確定');
+          key.setAttribute('aria-label',copy.name+' '+key.textContent);
           hint.textContent=pick(d.priceGems+'젬을 쓰고 배치할까요?','Spend '+d.priceGems+' gems?',d.priceGems+'ジェムで購入しますか？');
           const cancel=document.createElement('button');
           cancel.className='nb-btn';cancel.textContent=pick('취소','Cancel','キャンセル');
@@ -128,6 +145,7 @@ export function mountDecorStudio(root:HTMLElement, save:PlayerSaveData, track:Tr
       if(balance)balance.textContent=save.gems.toLocaleString();
       draw(d,wasActive===active(d) ? result : active(d)
         ? pick('배치 완료','Placed','配置しました') : pick('배치 해제','Removed','外しました'));
+      refreshPrices();
       if(d===special && active(d))replay();
     };
   };

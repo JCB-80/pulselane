@@ -28,6 +28,37 @@ if (!language) {
   const {practiceControls}=require('../src/ui/PracticeControls.ts');
   const {failureHint}=require('../src/gameplay/InputFeedback.ts');
   const {BUILTIN_TRACKS,SEASON_PASS_TIERS}=require('../src/config/gameConfig.ts');
+  const {titleMark,jacket}=require('../src/ui/RecordArt.ts');
+  const {catalog,departmentLinks}=require('../src/ui/Storefront.ts');
+  const {IAP_PRODUCTS}=require('../src/config/gameConfig.ts');
+  const fresh={firstGemPurchaseDone:false,adFreePass:false,seasonPassPremium:false};
+  const packs=catalog('packs',fresh,true,false);
+  const gems=catalog('gems',fresh,true,false);
+  const studio=departmentLinks();
+  assert.equal((studio.match(/data-department=/g)||[]).length,5);
+  assert.match(studio,/id="mh-open-studio"/);
+  assert.doesNotMatch(studio,/data-buy-iap|Google Play|₩/);
+  assert.equal((packs.match(/data-buy-iap/g)||[]).length,2);
+  assert.equal((gems.match(/data-buy-iap/g)||[]).length,4);
+  assert.equal((gems.match(/mh-gem-event/g)||[]).length,1);
+  assert.doesNotMatch(catalog('gems',{...fresh,firstGemPurchaseDone:true},true,false),/mh-gem-event/);
+  for(const p of IAP_PRODUCTS) {
+    const shelf=p.kind==='GEM_PACK'?'gems':'packs';
+    const sku='data-buy-iap="'+p.sku+'"';
+    assert.equal((packs+gems).split(sku).length,2);
+    for(const [connected,pending] of [[false,false],[true,true],[true,false]]) {
+      const row=catalog(shelf,fresh,connected,pending).split(sku)[1].split('>')[0];
+      assert.equal(row.includes('disabled'),pending || !connected);
+    }
+    if(shelf==='gems')assert(gems.includes('+ '+p.gems.toLocaleString()));
+  }
+  assert.match(catalog('packs',{...fresh,adFreePass:true},true,false),/data-buy-iap="nb_remove_ads_forever"[^>]*disabled/);
+  const covers=BUILTIN_TRACKS.map(t=>jacket(t.stageNo).match(/style="([^"]+)"/)[1]);
+  assert.equal(new Set(covers).size,25);
+  assert.equal(covers[0],'--x:0%;--y:0%');
+  assert.equal(covers[24],'--x:100%;--y:100%');
+  assert.match(titleMark(),/class="mh-logo"/);
+  console.log(language,'25 jackets, 5 departments, 6 offers, ownership, bonus and pending states passed');
   const {premiumReward}=require('../src/i18n/shop.ts');
   const root={querySelector:q=>q==='#nb-loop-start'?null:{},querySelectorAll:()=>[]};
   const {setTrackLoading}=require('../src/ui/TrackLoading.ts');
@@ -60,7 +91,7 @@ if (!language) {
   const local=root.innerHTML;
   leaguePanel(root,snapshot,track,{},true,[],{});
   const online=root.innerHTML;
-  const content=[local,online,seasonOffers(snapshot),seasonOffers(null),practiceControls(track,90),
+  const content=[packs,gems,studio,titleMark(),local,online,seasonOffers(snapshot),seasonOffers(null),practiceControls(track,90),
     ...SEASON_PASS_TIERS.map(premiumReward),...['UNPLAYED','FAST','LATE','HOLD_RELEASE'].map(failureHint)].join(' ');
   assert(!/undefined|NaN|\[object Object\]/.test(content));
   const rules={ko:'정확도별 지급률',en:'Accuracy and payout',ja:'精度と支給率'};

@@ -1,3 +1,8 @@
+import { jacket, profileChoices, titleMark } from './RecordArt';
+import { catalog, departmentLinks, departments, type Department, type Shelf } from './Storefront';
+import entranceStyles from './entrance.css?raw';
+import storeStyles from './boutique.css?raw';
+import recordStyles from './record.css?raw';
 import { claimed, free, premium, premiumReward, saveFailed } from '../i18n/shop';
 import {mountCastStudio,passCastNames,portrait} from './CastStudio';
 import {castFinish} from '../gameplay/CastCues';
@@ -18,9 +23,8 @@ import { bindControls, icon, wordmark } from './ConsoleControls';
 import leagueStyles from './league.css?raw';
 import controlStyles from './controls.css?raw';
 import {
-  fmtPrice,
+  LANG,
   locHitSound,
-  locIap,
   locNoteSkin,
   locShopItem,
   locTitle,
@@ -32,7 +36,6 @@ import {
   GAME_CONFIG,
   HARDCORE_START,
   HIT_SOUND_PACKS,
-  IAP_PRODUCTS,
   NOTE_SKINS,
   PROFILE_TITLE_CATALOG,
   SEASON_PASS_TIERS,
@@ -78,17 +81,16 @@ export interface HudCallbacks {
   onPlayAgain: () => void;
 }
 
-/** Keeps a gem amount and its icon on one line inside wrapping shop copy. */
-const keepGems = (text: string) => text.replace(/(\+\s*)?(\d[\d,]*)\s*💎/g,
-  (_all, plus: string | undefined, amount: string) => `<span class="nb-nowrap">${plus ? '+' : ''}${amount}💎</span>`);
-
 export class MobileHudOverlay {
   private selectedMode: GameModeId = 'STAGE_TOUR';
   private selectedTrackId: string = BUILTIN_TRACKS[0].id;
   private tourTrackId: string = BUILTIN_TRACKS[0].id;
   private activeModal: 'NONE' | 'SKIN' | 'SHOP' | 'PASS' | 'SETTINGS' | 'AUTH' | 'RANK' = 'NONE';
   private rankTimer=0;
-  private decorTab: 'DECORS' | 'NOTES' | 'EFFECTS' | 'SOUNDS' | 'CAST' = 'DECORS';
+  private shelf: Shelf = 'packs';
+  private buying = false;
+  private fromShop = false;
+  private decorTab: Department = 'DECORS';
   private shopNotice = '';
   private judgeTimer = 0;
 
@@ -306,11 +308,13 @@ export class MobileHudOverlay {
       }
     `;
     style.textContent += controlStyles+'\n'+leagueStyles+'\n'+menuStyles+'\n'+frontstageStyles;
+    style.textContent += [entranceStyles,storeStyles,recordStyles].join('\n');
     document.head.appendChild(style);
   }
 
   private buildDom(): void {
     this.root.innerHTML = '';
+    this.root.lang = LANG;
 
     this.lobbyEl = document.createElement('div');
     this.lobbyEl.className = 'nb-layer nb-lobby';
@@ -599,16 +603,14 @@ export class MobileHudOverlay {
       const sel = t.id === this.selectedTrackId ? 'selected' : '';
       const stg = String(t.stageNo).padStart(2, '0');
       const prevStg = String(Math.max(1, t.stageNo - 1)).padStart(2, '0');
-      const tierIdx = t.difficulty === 'HARDCORE' ? 4 : t.stageNo >= 16 ? 3 : t.stageNo >= 11 ? 2 : t.stageNo >= 6 ? 1 : 0;
+
       const tourneyBadge = srv?.picks.includes(t.stageNo) && !srv.clears[t.stageNo] ? icon('trophy') : '';
       return `
-        <button class="nb-btn nb-album-card tier-${tierIdx} ${sel} ${unlocked ? '' : 'locked'}" data-track="${t.id}" aria-pressed="${!!sel}">
-          <span class="nb-album-top"><b>ST.${stg}${tourneyBadge}</b><small>${unlocked ? t.difficulty : 'LOCKED'}</small></span>
-          <strong>${t.title}</strong>
-          <span class="nb-album-meta">${unlocked
-            ? `${t.bpm} BPM · ${best > 0 ? best.toLocaleString() : 'NEW'}`
-            : `${icon('lock')}${pick(`ST.${prevStg} 클리어 시 해금`, `Clear ST.${prevStg}`, `ST.${prevStg}クリアで解放`)}`}
-          </span>
+        <button class="nb-btn nb-album-card ${sel} ${unlocked ? '' : 'locked'}" data-track="${t.id}"
+          aria-label="ST.${stg} ${t.title}, ${t.bpm} BPM, ${unlocked ? t.difficulty + (best ? ', '+best.toLocaleString() : '') :
+            pick(`ST.${prevStg} 클리어 시 해금`, `Clear ST.${prevStg}`, `ST.${prevStg}クリアで解放`)}" aria-pressed="${!!sel}">
+          ${jacket(t.stageNo,true)}
+          <span class="nb-album-top">${stg}${tourneyBadge || (unlocked?'':icon('lock'))}</span>
         </button>
       `;
     }).join('');
@@ -642,17 +644,22 @@ export class MobileHudOverlay {
           <button class="nb-btn" id="nb-gem-pill">${icon('gem')}${save.gems.toLocaleString()}</button>
           <button class="nb-btn" id="nb-settings-btn" aria-label="${pick('설정','Settings','設定')}">${icon('settings')}</button>
         </div>
-        <button class="nb-btn nb-ranking-key" id="nb-server-rank-banner" ${srv?'data-server-online':''}>
-          ${srv?insignia(srv.tier,'lobby'):icon('trophy')}
-          <span class="nb-ranking-title">
-            <small>${srv?pick('참가자 ','Players ','参加者 ')+srv.total.toLocaleString():''}
-              ${title ? `<b style="color:${title.badgeColor};background:${title.badgeBg};">${locTitle(title.id, title.label, title.desc).name}</b>` : ''}
-            </small>
-            <strong>${srv?tierName(srv.tier)+' · '+(srv.highest?place(srv.rank):noClear):pick('오프라인 · 개인 기록 저장','Offline · Scores on this device','オフライン · 端末に記録')}</strong>
-          </span>
-          <span class="nb-ranking-current">${rankState}</span>
-          ${icon('next')}
-        </button>
+        <div class="mh-status-row">
+          <button class="nb-btn nb-ranking-key" id="nb-server-rank-banner" ${srv?'data-server-online':''}>
+            ${srv?insignia(srv.tier,'lobby'):icon('trophy')}
+            <span class="nb-ranking-title">
+              <small>${srv?pick('참가자 ','Players ','参加者 ')+srv.total.toLocaleString():''}
+                ${title ? `<b style="color:${title.badgeColor};background:${title.badgeBg};">${locTitle(title.id, title.label, title.desc).name}</b>` : ''}
+              </small>
+              <strong>${srv?tierName(srv.tier)+' · '+(srv.highest?place(srv.rank):noClear):pick('내 기록 보기','My records','自己ベスト')}</strong>
+            </span>
+            <span class="nb-ranking-current">${rankState}</span>
+            ${icon('next')}
+          </button>
+          ${save.adFreePass || srv?.vip || window.madhandDevice || window.AndroidAds ? '' : `<div class="nb-pass-link">
+            <button class="nb-btn" id="nb-banner-remove-btn">${pick('광고 제거', 'Remove ads', '広告を削除')} ${icon('next')}</button>
+          </div>`}
+        </div>
         <div class="nb-modes">
           ${modeTabs.map(m => `<button class="nb-btn nb-tab ${this.selectedMode === m.id ? 'active' : ''}" data-mode="${m.id}" aria-pressed="${this.selectedMode === m.id}">${m.label}</button>`).join('')}
         </div>
@@ -662,8 +669,9 @@ export class MobileHudOverlay {
         <div class="nb-stage-stepper">
           <button class="nb-btn nb-step-arrow" id="nb-prev-stage" aria-label="${pick('이전 곡','Previous song','前の曲')}">${icon('prev')}</button>
           <div class="nb-center-hero" aria-live="polite">
+            ${jacket(selTrack.stageNo)}
             <div class="nb-hero-index">ST.${st} / ${finalStage} <i></i> ${selUnlocked ? selTrack.difficulty : 'LOCKED'}</div>
-            <div class="nb-hero-title">${selTrack.title}</div>
+            <div class="nb-hero-title" data-long="${selTrack.title.length > 14}">${selTrack.title}</div>
             <div class="nb-hero-meta">${icon('sound')} ${selTrack.bpm} BPM <i></i> ${icon('trophy')} ${myBestSel.toLocaleString()}</div>
           </div>
           <button class="nb-btn nb-step-arrow" id="nb-next-stage" aria-label="${pick('다음 곡','Next song','次の曲')}">${icon('next')}</button>
@@ -684,9 +692,6 @@ export class MobileHudOverlay {
             ? pick(`+${GAME_CONFIG.FREE_GEM_REWARD_AMOUNT} 젬`, `+${GAME_CONFIG.FREE_GEM_REWARD_AMOUNT} gems`, `+${GAME_CONFIG.FREE_GEM_REWARD_AMOUNT} ジェム`)
             : pick('대기 중','Wait','待機中')}</button>
         </div>
-        ${save.adFreePass || srv?.vip || window.AndroidAds ? '' : `<div class="nb-pass-link">
-          <button class="nb-btn" id="nb-banner-remove-btn">${pick('광고 제거 패스 보기', 'View ad removal pass', '広告削除パスを見る')} ${icon('next')}</button>
-        </div>`}
       </div>
     `;
     if(this.activeModal==='NONE'&&save.showCast){
@@ -754,10 +759,12 @@ export class MobileHudOverlay {
       this.openModal('SKIN');
     });
     this.lobbyEl.querySelector('#nb-shop-btn')!.addEventListener('click', () => {
+      this.shelf = 'packs';
       this.shopNotice = '';
       this.openModal('SHOP');
     });
     this.lobbyEl.querySelector('#nb-gem-pill')!.addEventListener('click', () => {
+      this.shelf = 'gems';
       this.shopNotice = '';
       this.openModal('SHOP');
     });
@@ -779,12 +786,14 @@ export class MobileHudOverlay {
       this.renderLobby();
     });
     this.lobbyEl.querySelector('#nb-banner-remove-btn')?.addEventListener('click', () => {
-      this.shopNotice = pick('광고 제거와 VIP 패스를 비교해 보세요.', 'Compare the ad removal and VIP passes.', '広告削除パスとVIPパスを比較できます。');
+      this.shelf = 'packs';
+      this.shopNotice = '';
       this.openModal('SHOP');
     });
   }
 
   private openModal(type: 'SKIN' | 'SHOP' | 'PASS' | 'SETTINGS' | 'AUTH' | 'RANK'): void {
+    this.fromShop = this.activeModal==='SHOP' && type==='SKIN';
     this.activeModal = type;
     this.lobbyEl.inert=true;
     this.modalEl.setAttribute('role','dialog');
@@ -862,59 +871,56 @@ export class MobileHudOverlay {
 
   private renderShopModal(): void {
     const save = this.storage.getSave();
-    this.modalEl.innerHTML = `
+    const shop = this.modalEl;
+    const message = this.buying ? pick('결제 확인 중…','Checking purchase…','購入を確認中…') : this.shopNotice;
+    shop.innerHTML = `
       <div class="nb-glass nb-card nb-panel nb-store">
         ${menuHead('shop',pick('상점','Shop','ショップ'),`<span class="nb-menu-value">${icon('gem')}${save.gems.toLocaleString()}</span>`)}
         <div class="nb-menu-body">
-        ${
-          this.shopNotice
-            ? `<div style="padding:7px 10px;border-radius:10px;background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.45);font-size:11px;font-weight:800;color:#bae6fd;">${this.shopNotice}</div>`
-            : ''
-        }
-        ${window.madhandDevice ? `<div class="nb-store-title">${pick('보유 젬으로 꾸미기','Spend earned gems','ジェムでカスタマイズ')}</div>
-          <button id="mh-open-studio" class="nb-btn nb-primary">${pick('꾸미기 열기','Open studio','カスタマイズを開く')}</button>` :
-          `${seasonOffers(this.serverRank.getCached())}
-        <div class="nb-store-title">${pick('Google Play 패키지', 'Google Play bundles', 'ストアパック (Google Play決済)')}</div>
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          ${IAP_PRODUCTS.map((p) => {
-            const lp = locIap(p.sku, p.title, p.desc, p.badge);
-            const ownedPass =
-              ((p.kind === 'VIP_PASS' || p.kind === 'REMOVE_ADS') && save.adFreePass) ||
-              (p.kind === 'SEASON_PASS' && save.seasonPassPremium);
-            const first2x = p.kind === 'GEM_PACK' && !save.firstGemPurchaseDone;
-            const badgeHtml = first2x
-              ? `<span class="nb-stage-tag" style="color:#fde047;background:rgba(244,63,94,0.35);">${pick('첫 결제 2배', '1st Buy 2x', '初回2倍')}</span>`
-              : lp.badge
-                ? `<span class="nb-stage-tag" style="color:#fde047;background:rgba(250,204,21,0.2);">${lp.badge}</span>`
-                : '';
-            return `
-              <div class="nb-shop-row ${p.kind === 'VIP_PASS' || p.kind === 'SEASON_PASS' ? 'vip' : ''}">
-                <div class="nb-shop-info">
-                  <div class="nb-shop-name"><span>${keepGems(lp.title.replace(/^[^\p{L}\p{N}]+/u,'').replace(' (우퍼+조명+EQ)',''))}</span>${badgeHtml}</div>
-                  <div class="nb-shop-desc">${keepGems(lp.desc)}</div>
-                </div>
-                <button class="nb-btn nb-buy-pill ${p.kind === 'VIP_PASS' || p.kind === 'SEASON_PASS' ? 'gold' : ''}" data-buy-iap="${p.sku}" ${ownedPass || !window.AndroidBilling ? 'disabled style="opacity:0.65;"' : ''}>
-                  ${ownedPass ? pick('보유 중', 'Owned', '所持済') : window.AndroidBilling ? fmtPrice(p.priceLabel) : pick('앱 전용','In app','アプリ限定')}
-                </button>
-              </div>
-            `;
-          }).join('')}
-        </div>`}
+          <div class="mh-notice" role="status"></div>
+          ${window.madhandDevice ? departmentLinks() :
+            catalog(this.shelf,save,!!window.AndroidBilling,this.buying) +
+            seasonOffers(this.serverRank.getCached()) + (this.shelf==='packs' ? departmentLinks(true) : '')}
         </div>
-      </div>
-    `;
-    this.modalEl.querySelector('#mh-open-studio')?.addEventListener('click', () => {
-      this.closeModal();
-      this.lobbyEl.querySelector<HTMLButtonElement>('#nb-skin-btn')?.click();
-    });
-    this.modalEl.querySelectorAll<HTMLButtonElement>('[data-buy-iap]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        this.modalEl.querySelectorAll<HTMLButtonElement>('[data-buy-iap]').forEach(el=>el.disabled=true);
-        this.shopNotice = await this.cb.onBuyIapProduct(btn.dataset.buyIap!);
-        if (this.activeModal==='SHOP' && btn.isConnected) this.renderShopModal();
+      </div>`;
+    shop.querySelector<HTMLElement>('.mh-notice')!.textContent = message;
+    for (const [tab] of departments) {
+      shop.querySelector(`[data-department="${tab}"]`)?.addEventListener('click', () => {
+        this.decorTab = tab;
+        this.shopNotice = '';
+        this.openModal('SKIN');
+      });
+    }
+    shop.querySelectorAll<HTMLButtonElement>('[data-shelf]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const shelf = btn.dataset.shelf === 'gems' ? 'gems' : 'packs';
+        if (this.shelf === shelf) return;
+        this.shelf = shelf;
+        this.shopNotice = '';
+        this.renderShopModal();
+        shop.querySelector<HTMLButtonElement>('[data-shelf][aria-pressed=true]')?.focus({preventScroll:true});
       });
     });
-    this.modalEl.querySelector('#nb-modal-close')!.addEventListener('click', () => this.closeModal());
+    shop.querySelectorAll<HTMLButtonElement>('[data-buy-iap]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (this.buying || btn.disabled) return;
+        this.buying = true;
+        this.renderShopModal();
+        let result: string;
+        try {
+          result = await this.cb.onBuyIapProduct(btn.dataset.buyIap!);
+        } catch {
+          result = pick('주문 내역을 먼저 확인해 주세요.', 'Check your order history before retrying.', '再購入の前に注文履歴をご確認ください。');
+        } finally {
+          this.buying = false;
+        }
+        if (this.activeModal === 'SHOP') {
+          this.shopNotice = result;
+          this.renderShopModal();
+        } else if (this.activeModal === 'NONE') this.renderLobby(false);
+      });
+    });
+    shop.querySelector('#nb-modal-close')!.addEventListener('click', () => this.closeModal());
   }
 
   private renderRankModal(): void {
@@ -1050,7 +1056,8 @@ export class MobileHudOverlay {
 
     this.modalEl.innerHTML = `
       <div class="nb-glass nb-card nb-panel nb-studio">
-        ${menuHead('studio',pick('무대 꾸미기','Studio','ステージ設定'),`<span class="nb-menu-value">${icon('gem')}<span data-studio-balance>${save.gems.toLocaleString()}</span></span>`,'nb-close-studio')}
+        ${menuHead('studio',pick('무대 꾸미기','Studio','ステージ設定'),`${this.fromShop ?
+          `<button class="nb-btn nb-menu-key" id="mh-back-store" aria-label="${pick('상점으로 돌아가기','Back to shop','ショップに戻る')}">${icon('prev')}</button>` : ''}<span class="nb-menu-value">${icon('gem')}<span data-studio-balance>${save.gems.toLocaleString()}</span></span>`,'nb-close-studio')}
         <div class="nb-studio-tabs">
           <button class="nb-btn nb-tab ${this.decorTab === 'DECORS' ? 'active' : ''}" id="nb-dtab-decors" aria-pressed="${this.decorTab === 'DECORS'}">${pick('주변', 'Stage', '演出')}</button>
           <button class="nb-btn nb-tab ${this.decorTab === 'NOTES' ? 'active' : ''}" id="nb-dtab-notes" aria-pressed="${this.decorTab === 'NOTES'}">${pick('노트', 'Notes', 'ノーツ')}</button>
@@ -1069,6 +1076,10 @@ export class MobileHudOverlay {
         </div>
       </div>
     `;
+    this.modalEl.querySelector('#mh-back-store')?.addEventListener('click', () => {
+      this.shopNotice = '';
+      this.openModal('SHOP');
+    });
     this.modalEl.querySelector('#nb-close-studio')!.addEventListener('click', () => this.closeModal());
     this.modalEl.querySelector('#nb-dtab-decors')!.addEventListener('click', () => {
       this.decorTab = 'DECORS';
@@ -1103,6 +1114,7 @@ export class MobileHudOverlay {
     });
     // Opening a price never spends gems. Only the new confirmation key can charge.
     const offer = (btn: HTMLButtonElement, name:string, price:number, owned:boolean, apply:()=>string) => {
+      btn.classList.toggle('mh-short',!owned && price>save.gems);
       btn.onclick = () => {
         this.modalEl.querySelector('.nb-shop-confirm')?.remove();
         const finish = () => {
@@ -1250,48 +1262,49 @@ export class MobileHudOverlay {
   private renderLoginGate(): void {
     window.AndroidAds?.setBannerVisible?.(false);
     this.loginEl.classList.remove('nb-hidden');
+    this.lobbyEl.inert = true;
     const edition = document.documentElement.dataset.edition;
     this.loginEl.innerHTML = `
       <div class="nb-glass nb-card nb-welcome">
-        ${wordmark()}
+        ${titleMark()}
         <p>${edition === 'practice' ? pick('하드코어 5곡 체험 · 진행 기록은 저장되지 않습니다', 'Five Hardcore tracks · Progress is not saved', 'ハードコア全5曲 · 記録は保存されません') :
-          edition === 'offline' || window.madhandDevice ? pick('투어 20곡 · 하드코어 5곡', '20 Tour tracks · 5 Hardcore tracks', 'ツアー20曲とハードコア5曲') : pick('로그인하거나 게스트로 시작하세요.', 'Choose an account or play as a guest.', 'ログイン、またはゲストでプレイ。')}</p>
+          pick('투어 20곡 · 하드코어 5곡', '20 Tour tracks · 5 Hardcore tracks', 'ツアー20曲とハードコア5曲')}</p>
         <div id="nb-login-status" role="status"></div>
-        <button class="nb-btn" data-first-login="GOOGLE">${pick('Google로 로그인', 'Continue with Google', 'Googleでログイン')}</button>
-        <button class="nb-btn" data-first-login="KAKAO">${pick('카카오로 로그인', 'Continue with Kakao', 'Kakaoでログイン')}</button>
-        <button class="nb-btn" data-first-login="APPLE">${pick('Apple로 로그인', 'Continue with Apple', 'Appleでログイン')}</button>
         <button class="nb-btn nb-play-btn" id="nb-login-guest">${icon('play')}${pick('게스트로 시작', 'Continue as Guest', 'ゲストで始める')}</button>
+        ${profileChoices(true)}
       </div>
     `;
     const statusEl = this.loginEl.querySelector<HTMLElement>('#nb-login-status')!;
+    const enter = () => {
+      this.loginEl.classList.add('nb-hidden');
+      this.lobbyEl.inert = false;
+      this.renderLobby(true);
+    };
+    const keys = this.loginEl.querySelectorAll<HTMLButtonElement>('button');
     this.loginEl.querySelectorAll<HTMLButtonElement>('[data-first-login]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const prov = btn.dataset.firstLogin as Exclude<SocialProvider, 'GUEST'>;
-        statusEl.textContent = pick('기기 계정 확인 중...', 'Connecting device account...', 'アカウント確認中...');
-        const prof = await this.auth.signInWithProvider(prov);
-        if (prof) {
-          this.loginEl.classList.add('nb-hidden');
-          this.renderLobby(true);
-        } else {
-          statusEl.textContent = pick('계정 선택이 취소되었습니다. 다시 선택해 주세요.', 'Sign-in cancelled. Please try again.', 'キャンセルされました。もう一度お試しください。');
+        statusEl.textContent = pick('프로필 확인 중…', 'Checking profile…', 'プロフィールを確認中…');
+        keys.forEach(key => key.disabled = true);
+        try {
+          if (await this.auth.signInWithProvider(prov)) enter();
+          else statusEl.textContent = pick('프로필 선택을 취소했어요.', 'Selection cancelled.', '選択をキャンセルしました。');
+        } catch {
+          statusEl.textContent = pick('프로필을 열지 못했어요. 다시 선택해 주세요.', 'Try selecting the profile again.', 'もう一度選択してください。');
+        } finally {
+          keys.forEach(key => key.disabled = false);
         }
       });
     });
 
     this.loginEl.querySelector('#nb-login-guest')!.addEventListener('click', () => {
       this.auth.continueAsGuest();
-      this.loginEl.classList.add('nb-hidden');
-      this.renderLobby(true);
+      enter();
     });
   }
 
   private renderAuthModal(): void {
     const profile = this.auth.getProfile();
-    const providers: Array<{ id: Exclude<SocialProvider, 'GUEST'>; label: string; bg: string; color: string; border?: string }> = [
-      { id: 'GOOGLE', label: pick('Google로 로그인', 'Continue with Google', 'Googleでログイン'), bg: '#ffffff', color: '#0f172a' },
-      { id: 'KAKAO', label: pick('카카오로 로그인', 'Continue with Kakao', 'Kakaoでログイン'), bg: '#FEE500', color: '#191919' },
-      { id: 'APPLE', label: pick('Apple로 로그인', 'Continue with Apple', 'Appleでログイン'), bg: '#0f172a', color: '#ffffff', border: '1px solid rgba(255,255,255,0.28)' },
-    ];
     this.modalEl.innerHTML = `
       <div class="nb-glass nb-card nb-panel nb-profile">
         ${menuHead('user',pick('프로필','Profile','プロフィール'))}
@@ -1302,12 +1315,7 @@ export class MobileHudOverlay {
           <input id="nb-nick-input" type="text" maxlength="16" autocomplete="off" placeholder="${pick('닉네임 입력','Enter nickname','ニックネーム')}" />
           <button class="nb-btn nb-primary" id="nb-nick-save">${pick('저장','Save','保存')}</button>
         </div>
-        ${providers
-          .map(
-            (p) =>
-              `<button class="nb-btn" data-prov="${p.id}" style="padding:12px;border-radius:12px;font-weight:800;font-size:13px;background:${p.bg};color:${p.color};${p.border ? `border:${p.border};` : ''}">${p.label}</button>`
-          )
-          .join('')}
+        ${profileChoices(false)}
         </div>
       </div>
     `;
@@ -1322,10 +1330,7 @@ export class MobileHudOverlay {
     this.modalEl.querySelectorAll<HTMLButtonElement>('[data-prov]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const prof = await this.auth.signInWithProvider(btn.dataset.prov as Exclude<SocialProvider, 'GUEST'>);
-        if (prof) {
-          this.closeModal();
-          void this.syncServerRank();
-        }
+        if (prof && btn.isConnected && this.activeModal==='AUTH') this.closeModal();
       });
     });
     this.modalEl.querySelector('#nb-modal-close')!.addEventListener('click', () => this.closeModal());
