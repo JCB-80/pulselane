@@ -166,7 +166,7 @@ async function run(engine,origin,legacy,gpu=false){
     throw e;
   }finally{await browser.close()}
 }
-async function offlineTouch(origin){
+async function offlineTouch(origin,resize=false){
   const browser=await pw.chromium.launch({headless:true,executablePath:process.env.NEON_CHROME_EXECUTABLE,
     args:['--disable-gpu','--disable-accelerated-2d-canvas']});
   let page;
@@ -182,8 +182,8 @@ async function offlineTouch(origin){
       if(url.pathname.endsWith('.mp3') && ++attempts===1)return route.abort();
       return route.continue();
     });
-    await page.addInitScript(()=>{
-      delete window.PointerEvent;
+    await page.addInitScript(resize=>{
+      if(!resize)delete window.PointerEvent;
       delete window.WebGL2RenderingContext;
       const getContext=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(kind,...args) {
@@ -205,7 +205,7 @@ async function offlineTouch(origin){
         }
         return start.apply(this,args);
       };
-    });
+    },resize);
     await page.goto(origin+'/index.html?lang=ko');
     const tap=sel=>page.locator(sel).tap();
     await tap('#nb-login-guest');
@@ -220,27 +220,116 @@ async function offlineTouch(origin){
     const {generateSekaiChartFromAudio}=require('../../src/gameplay/SekaiChart.ts');
     const grid=require('../../src/audio/songBeats.json').st01_funky_overdrive.grid;
     const notes=generateSekaiChartFromAudio({duration:tracks[0].seconds},'EASY',101,1,grid);
-    for(const note of notes.slice(0,3)){
+    const played=notes.slice(0,resize?12:3);
+    for(const [index,note] of played.entries()){
+      if(resize && index%4===0){
+        const [width,height]=index===4?[890,626]:[466,678];
+        await page.setViewportSize({width,height});
+        await page.waitForFunction(({width,height})=>{
+          const r=document.getElementById('stage-frame').getBoundingClientRect();
+          return Math.abs(r.height-height)<1.5 && Math.abs(r.left+r.right-width)<2;
+        },{width,height});
+      }
+      const rect=await page.locator('#stage-frame').boundingBox();
+      assert.ok(rect);
+      const x=Math.round(rect.x+rect.width*(note.lane+.5)/3);
+      const y=Math.round(rect.y+rect.height*.81);
       await page.waitForFunction(sec=>window.recordingPosition()>=sec-.012,note.timeSec,{polling:5});
-      await page.touchscreen.tap(Math.round(375*(note.lane+.5)/3),540);
+      await page.touchscreen.tap(x,y);
+      if(resize && index%4===3){
+        await page.waitForFunction(n=>document.querySelector('#nb-combo').textContent===n+' COMBO',
+          index+1,{timeout:1050});
+        console.log('WEB INPUT',index+1,'combo',page.viewportSize());
+        await page.screenshot({path:path.join(shots,'input-'+(index+1)+'.png'),scale:'css'});
+      }
     }
-    console.log('Three taps at',await page.evaluate(()=>window.taps),'notes',notes.slice(0,3).map(n=>n.timeSec));
-    await page.waitForFunction(()=>document.querySelector('#nb-combo').textContent==='3 COMBO',null,{timeout:1050});
+    const taps=await page.evaluate(()=>window.taps);
+    assert.equal(taps.length,played.length);
+    console.log('Input offsets (ms)',taps.map((t,i)=>Math.round((t-played[i].timeSec)*1000)));
+    await page.waitForFunction(n=>document.querySelector('#nb-combo').textContent===n+' COMBO',
+      played.length,{timeout:1050});
     await page.screenshot({path:path.join(shots,'touch-without-autoplay.png'),scale:'css'});
     await tap('#nb-exit-btn');
     await page.locator('#nb-play-btn').waitFor();
     assert.equal(attempts,2);
     assert.deepEqual(errors,[]);
-    console.log('Offline guest, earned gem shop, recoverable audio error, 3 real touch events without autoplay and exit passed');
+    console.log('Offline guest, shop, audio retry,',played.length,'browser touches without autoplay and exit passed');
   } catch(error) {
     if(page)await page.screenshot({path:path.join(shots,'touch-error.png'),timeout:4000}).catch(()=>{});
     throw error;
   } finally {await browser.close()}
 }
+// Same read-only probe as the simulator. This tests browser viewport changes only.
+async function viewportPlayback(origin, stage){
+  const browser=await pw.chromium.launch({headless:true,executablePath:process.env.NEON_CHROME_EXECUTABLE,
+    args:['--disable-gpu','--disable-accelerated-2d-canvas']});
+  const errors=[],music=[],frames=[];
+  try{
+    const page=await browser.newPage({viewport:{width:466,height:678},hasTouch:true,isMobile:true,
+      locale:'ko-KR',deviceScaleFactor:1});
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.route('**/*',route=>{
+      const url=new URL(route.request().url());
+      if(url.pathname.endsWith('.mp3'))music.push(url.pathname);
+      return url.origin===origin?route.continue():route.abort();
+    });
+    const probe=fs.readFileSync(path.join(__dirname,'duo-probe.js'),'utf8');
+    await page.addInitScript({content:`
+      window.webkit={messageHandlers:{madhandPlayback:{postMessage:row=>window.sample=row}}};
+      if (${stage}===25) localStorage.setItem('neon_bounce_overdrive_save_v1',JSON.stringify({
+        clearedStages:Array.from({length:24},(_,i)=>i+1),
+        unlockedPerformancePacks:['lumina_veil'],equippedPerformancePack:'lumina_veil',
+        unlockedHitEffects:['stellar_wings'],equippedHitEffect:'stellar_wings'
+      }));
+      ${probe}`});
+    await page.goto(origin+'/index.html?lang=ko&autoplay=1');
+    await page.locator('#nb-login-guest').tap();
+    if(stage===25)await page.locator('[data-mode="HARDCORE"]').tap();
+    assert.match(await page.locator('#nb-play-btn').innerText(),stage===25?/ST\.25/:/ST\.01/);
+    await page.locator('#nb-play-btn').tap();
+    for(const [w,h,label] of [[466,678,'before'],[890,626,'wide'],[466,678,'after']]){
+      await page.setViewportSize({width:w,height:h});
+      const last=frames.at(-1);
+      await page.waitForFunction(({w,h,last})=>{
+        const s=window.sample;
+        return s && s.w===w && s.h===h && s.lanes && s.combo>=(last?.combo||0)+3 &&
+          s.elapsed>=(last?.elapsed||0)+3;
+      },{w,h,last},{timeout:35000});
+      const frame=await page.evaluate(()=>window.sample);
+      frames.push(frame);
+      console.log('WEB VIEWPORT',stage,label,JSON.stringify(frame));
+      await page.screenshot({path:path.join(shots,'web-'+stage+'-'+label+'.png'),scale:'css'});
+    }
+    fs.writeFileSync(path.join(out,'web-'+stage+'.json'),JSON.stringify(frames,null,2));
+    assert.deepEqual(music,[tracks[stage-1].path.slice(1)]);
+    const title=page.locator('.nb-result-title');
+    await title.waitFor({timeout:Math.ceil(tracks[stage-1].seconds*2000)+20000});
+    assert.equal((await title.innerText()).trim(),'ALL PERFECT');
+    assert.deepEqual(music,[tracks[stage-1].path.slice(1)]);
+    assert.deepEqual(errors,[]);
+    // The results count up for 550 ms. Save the settled score, not a partial total.
+    await page.waitForFunction(()=>Number(document.getElementById('nb-res-score-roll').textContent.replace(/\D/g,''))>=window.sample.score);
+    const last=await page.evaluate(()=>window.sample);
+    assert.equal(last.session,frames[0].session);
+    assert.ok(last.progress>=98 && last.loads===1 && !last.interrupted && last.regressions===0);
+    await page.screenshot({path:path.join(shots,'web-'+stage+'-result.png'),scale:'css'});
+    console.log('WEB CLEAR',stage,await title.innerText(),JSON.stringify(await page.evaluate(()=>window.sample)));
+  }finally{await browser.close()}
+}
+
 async function main(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const origin='http://127.0.0.1:'+server.address().port;
   try{
+    if(process.argv.includes('--rail-webgl'))return await run('chromium',origin,false,true);
+    if(process.argv.includes('--duo-input'))return await offlineTouch(origin,true);
+    if(process.argv.includes('--duo-viewport')){
+      for(const stage of [25,1]){
+        try{await viewportPlayback(origin,stage)}
+        catch(e){console.log('WEB FAIL',stage,e.stack.slice(0,750));process.exitCode=1}
+      }
+      return;
+    }
     for(const [engine,legacy] of [['chromium',true],['chromium',false],['webkit',true],['webkit',false]]){
       try{await run(engine,origin,legacy)}
       catch(e){console.log(engine,legacy,e.stack.slice(0,900));process.exitCode=1}

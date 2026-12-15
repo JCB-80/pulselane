@@ -69,6 +69,13 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
             // Keep test progress in memory. The league message handler is never installed here.
             config.websiteDataStore = .nonPersistent()
             home = URL(string: "madhand://app/index.html?lang=en&autoplay=1")!
+            if ProcessInfo.processInfo.environment["MADHAND_DUO_CHECK"] == "1",
+               let url = Bundle.main.url(forResource: "duo-probe", withExtension: "js", subdirectory: "Web"),
+               let script = try? String(contentsOf: url, encoding: .utf8) {
+                config.userContentController.add(PlaybackProbe(), name: "madhandPlayback")
+                config.userContentController.addUserScript(WKUserScript(
+                    source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            }
             if fixture == "finale" {
                 let progress = """
                     localStorage.setItem("neon_bounce_overdrive_save_v1", JSON.stringify({
@@ -128,3 +135,22 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
         retry.isHidden = false
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+/// The host observes the simulator's own cache via simctl. No accounts, device IDs or player data.
+private final class PlaybackProbe: NSObject, WKScriptMessageHandler {
+    private let writes = DispatchQueue(label: "madhand.ui-test.playback")
+    private let destination = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
+        .first?.appendingPathComponent("madhand-playback.json")
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = destination,
+              let row = message.body as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: row), data.count < 4096 else { return }
+        writes.async {
+            do { try data.write(to: url, options: .atomic) }
+            catch { NSLog("Could not export test playback sample: %@", error.localizedDescription) }
+        }
+    }
+}
+#endif

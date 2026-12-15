@@ -22,6 +22,7 @@ workflows:
           node tests/chart-contract.cjs
           python3 -B ios/Tests/project.py
           python3 -B ios/Tests/test_simulator_ci.py
+          python3 -B ios/Tests/test_duo.py
           xcodebuild -list -project ios/MADHAND.xcodeproj
       - name: Assemble the offline game and verify all 25 recordings
         script: |
@@ -29,7 +30,8 @@ workflows:
           if ! command -v ffmpeg >/dev/null; then brew install ffmpeg; fi
           ffmpeg -hide_banner -encoders | grep -w libmp3lame
           npm run build:ios
-      - name: Build unsigned for Simulator and run both device suites
+          cp ios/Tests/duo-probe.js ios/Web/duo-probe.js
+      - name: Build unsigned, play both stages and verify Duo hinge transitions
         script: |
           set -eu
           python3 -B ios/Scripts/simulator_ci.py

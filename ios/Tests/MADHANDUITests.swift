@@ -2,7 +2,7 @@ import XCTest
 
 final class MADHANDUITests: XCTestCase {
     @MainActor private lazy var app = XCUIApplication()
-    // Device Hub controls Duo posture. Orientation changes on a phone are a separate check.
+    // The host drives the simulated hinge. Phone rotation is a separate check.
     private var isDuo: Bool {
         let environment = ProcessInfo.processInfo.environment
         return environment["SIMULATOR_DEVICE_NAME"] == "iPhone Duo" ||
@@ -28,6 +28,7 @@ final class MADHANDUITests: XCTestCase {
     @MainActor private func enter(_ mode: String) {
         continueAfterFailure = false
         app.launchEnvironment["MADHAND_SIM_TEST"] = mode
+        if isDuo { app.launchEnvironment["MADHAND_DUO_CHECK"] = "1" }
         app.launch()
         if !isDuo { XCUIDevice.shared.orientation = .portrait }
         let guest = button("Continue as Guest")
@@ -42,6 +43,7 @@ final class MADHANDUITests: XCTestCase {
         start.tap()
         let exit = button("Exit")
         let web = app.webViews.firstMatch
+        let outer = web.frame.size
         XCTAssertTrue(web.staticTexts["\(bpm) BPM"].waitForExistence(timeout: 10))
         // The combo is driven by the recording clock, not a fixed screenshot delay.
         let combo = web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[1-9][0-9]* COMBO$")).firstMatch
@@ -52,7 +54,11 @@ final class MADHANDUITests: XCTestCase {
             format: "label MATCHES %@ AND label != %@", "^[1-9][0-9]* COMBO$", firstCombo
         )).firstMatch
         XCTAssertTrue(advancing.waitForExistence(timeout: 10), "Combo stopped at \(firstCombo)")
-        if stage == "25" && !isDuo {
+        if isDuo {
+            checkDuoCycle(stage, outer: outer)
+            return
+        }
+        if stage == "25" {
             let previous = web.frame.size
             XCUIDevice.shared.orientation = .landscapeLeft
             let resized = NSPredicate { _, _ in
@@ -68,6 +74,26 @@ final class MADHANDUITests: XCTestCase {
         }
         exit.tap()
         XCTAssertTrue(button("ST.\(stage) PLAY").isHittable)
+    }
+
+    @MainActor private func checkDuoCycle(_ stage: String, outer: CGSize) {
+        let web = app.webViews.firstMatch
+        XCTAssertGreaterThan(outer.width * outer.height, 0)
+        for opened in [true, false] {
+            let layout = NSPredicate { _, _ in
+                let size = web.frame.size
+                if opened { return size.width * size.height > outer.width * outer.height * 1.25 }
+                return abs(size.width - outer.width) < 9 && abs(size.height - outer.height) < 9
+            }
+            let changed = XCTNSPredicateExpectation(predicate: layout, object: web)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 32), .completed)
+            XCTAssertTrue(button("Exit").isHittable)
+            capture("stage-\(stage)-" + (opened ? "opened" : "closed"))
+        }
+        let result = web.staticTexts["ALL PERFECT"]
+        XCTAssertTrue(result.waitForExistence(timeout: stage == "01" ? 400 : 135),
+                      "No uninterrupted full clear after changing displays")
+        capture("stage-\(stage)-result")
     }
 
     @MainActor func testGuestMenusAndFirstRecording() {

@@ -8,6 +8,8 @@ import re
 import subprocess
 import sys
 
+from duo_runner import DuoRunner
+
 ROOT = Path(__file__).resolve().parents[2]
 DERIVED = ROOT / "ios" / "DerivedData" / "Codemagic"
 EVIDENCE = DERIVED / "evidence"
@@ -72,7 +74,12 @@ def test_on(common, model, device):
     command = common + ["-destination", "platform=iOS Simulator,id=" + device["udid"],
                         "-parallel-testing-enabled", "NO", "-only-testing:MADHANDUITests",
                         "-resultBundlePath", str(bundle), "test-without-building"]
-    status = subprocess.run(command, cwd=ROOT, check=False)
+    if model == "duo":
+        driver = DuoRunner(device, EVIDENCE)
+        driver.prepare()
+        status = driver.run(command, ROOT)
+    else:
+        status = subprocess.run(command, cwd=ROOT, check=False)
     if not bundle.is_dir():
         raise ValueError(f"Missing XCTest result for {model}")
     screenshots = EVIDENCE / model
@@ -86,6 +93,8 @@ def test_on(common, model, device):
     captures = [p for p in screenshots.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".heic")]
     if len(captures) < 5:
         raise ValueError(f"Missing screenshots for {model}")
+    if model == "duo":
+        driver.verify()
     return len(captures)
 
 
@@ -131,12 +140,19 @@ def main():
     report["simulator_build"] = "passed"
     save()
     for model, device in devices.items():
+        if model == "duo":
+            report["fold_unfold"] = "pending"
+            save()
         try:
             report[model + "_screenshots"] = test_on(common, model, device)
             report[model] = "passed"
-        except (OSError, subprocess.CalledProcessError, ValueError) as exc:
+            if model == "duo":
+                report["fold_unfold"] = "passed"
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as exc:
             print(f"{model}: {exc}", file=sys.stderr)
             report[model] = "failed"
+            if model == "duo":
+                report["fold_unfold"] = "incomplete"
         save()
     if report["phone"] != "passed" or report["duo"] != "passed":
         raise SystemExit("Incomplete simulator matrix")
