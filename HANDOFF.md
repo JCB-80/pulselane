@@ -59,3 +59,12 @@
 - `ios/MADHAND.xcodeproj`에 iOS 15 이상 MADHAND 및 Xcode 15.4용 iOS 12 MADHAND-Legacy를 구성했다. Mac에서 번들 ID와 서명 팀 확인이 필요하다. `ios/README.md`와 `ios/Scripts/check-xcode.sh`를 참조한다. 폴더를 단독으로 복사하지 말고 저장소 루트에서 `npm ci`와 `npm run build:ios`로 앱 내 Web 폴더를 생성한다.
 - 공통 FIFO로 `F:\ChatGPT_Work\2026-10-28\pulselane-20261213\ios`에 25곡 MP3 빌드와 화면 검사를 실행했다. build.log와 smoke.log가 최종 결과다. Chromium에서 1단계 캔버스·자동 연주 없는 세 레일 터치·음원 재시도, 25단계 WebGL 2 루미나 베일과 날개·연주 중 접기/회전·일시정지 및 복귀를 확인했다. Windows WebKit 메뉴와 오디오 미지원 안내를 확인했으며, 이 WebKit에는 AudioContext가 없어 음악 재생 검사는 건너뛰었다.
 - TypeScript 진단, 정적 Xcode 참조 및 리소스 검사, 25곡 채보·판정·원근과 랭킹 로컬 회귀 검사 통과. Windows에서 Xcode 컴파일, 서명, iOS 시뮬레이터·실기기, 네이티브 실서버 연결, 결제와 광고 검증은 수행하지 않았다. Apple 로그인, App Store 결제, 보상형 광고는 미연동이다.
+
+## 2026-12-15 · MADHAND 날개 및 공연장 미리보기
+
+- GPT, `C:\Users\seo44\.codex\worktrees\madhand-cm-1215\pulselane`, `codex/madhand-ios-simulator-20261215`. 원격 기준은 `cc8c686`, 브랜치의 기존 원격 커밋은 `e0dbad6`이다. `ee2ba2d`에 승인된 마지막 계단에서 시작 폭을 30% 좁힌 레일 3개와 320젬 레이저가 있다. `ae0ebef`는 수동 iOS 검사 설정, `d3a216b`는 날개와 공연장 동작 구현이다. main에는 변경을 적용하지 않았다.
+- `public/art/*-wings.glb` 4종은 서울의 전용 서버에서 만든 관절 10개, 좌우 스킨 메시 2개와 고유 4박자 애니메이션으로 구성된다. `src/render/WingFlight.ts`, `StellarWings.ts`, `CanvasConcert.ts`에서 음원 위치에 맞춘다. `FlameCrown.ts`, `OrbFire.ts`, `ConcertLasers.ts`에서 첫 박부터 화염과 좌우 스캔을 반영한다. 기기의 동작 줄이기 설정은 유지한다.
+- `src/config/gameConfig.ts`, `src/services/OfflineStorage.ts`, `src/ui/EffectStudio.ts`와 미리보기에서 판정 효과 중 하나를 장착한다. 별빛 520젬은 유지했다. 불사조 620, 프리즘 680, 일식 760젬은 검토용 가격이다. 실제 결제, 서버 구매 발급, 실계정 무료 지급은 하지 않았다. `ios/Scripts/build.mjs`는 오프라인 GLB 포함 설정만 변경했다.
+- 증거는 `F:\ChatGPT_Work\2026-10-28\madhand-codemagic-20261215`에 있다. `wardrobe-proof-185643`에서 네 가지 날개 전부 장식 9개와 함께 25단계 초반 음원 실행, WebGL2, 관절·레이저·불길의 다른 두 좌표와 상점 전환을 확인했다. `wing-proof-184910`에서 별빛 1·25단계와 25단계 Canvas 대체 경로를 확인했다. `wing-price-320.png`, `wing-confirm-320.png`, `wing-bought-320.png`에서 320×568 취소·확정 확인. 인메모리 900젬 → 취소 900 → 확정 280. 공통 대기열에서만 무거운 검사를 진행했다. TypeScript noEmit, 판정·무대·가격·날개·복원·세 레일 및 iOS 호환·프로젝트 정적 검사와 Python 10개 테스트 통과.
+- `seoul-assets/MADHAND-4-Wings.zip`에 모션 포함 원본이 있다. 별도 `seoul-assets/aligned/MADHAND-3D-19.zip`은 PC에서 정면과 재질 방향을 보정한 캐릭터 14, 몬스터 2, 소품 3종 검토본이다. 이 19종은 관절 이동·복귀까지만 검사했고 게임 미장착이며 모션은 미포함이다.
+- APK·AAB·IPA 생성이나 예약, 설치, 서명, 배포와 CI 실행은 보류했다. Codemagic의 무료 잔여 시간 및 해당 저장소만의 권한을 확인하기 전에는 수동 실행도 하지 않는다. iOS 시뮬레이터, 실기기, 실제 Duo 접힘 전환, 결제는 미검증이다. 사용자 확인 전 main 반영과 상용 가격 확정은 보류한다.
