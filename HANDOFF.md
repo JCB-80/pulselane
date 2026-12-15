@@ -68,3 +68,10 @@
 - 증거는 `F:\ChatGPT_Work\2026-10-28\madhand-codemagic-20261215`에 있다. `wardrobe-proof-185643`에서 네 가지 날개 전부 장식 9개와 함께 25단계 초반 음원 실행, WebGL2, 관절·레이저·불길의 다른 두 좌표와 상점 전환을 확인했다. `wing-proof-184910`에서 별빛 1·25단계와 25단계 Canvas 대체 경로를 확인했다. `wing-price-320.png`, `wing-confirm-320.png`, `wing-bought-320.png`에서 320×568 취소·확정 확인. 인메모리 900젬 → 취소 900 → 확정 280. 공통 대기열에서만 무거운 검사를 진행했다. TypeScript noEmit, 판정·무대·가격·날개·복원·세 레일 및 iOS 호환·프로젝트 정적 검사와 Python 10개 테스트 통과.
 - `seoul-assets/MADHAND-4-Wings.zip`에 모션 포함 원본이 있다. 별도 `seoul-assets/aligned/MADHAND-3D-19.zip`은 PC에서 정면과 재질 방향을 보정한 캐릭터 14, 몬스터 2, 소품 3종 검토본이다. 이 19종은 관절 이동·복귀까지만 검사했고 게임 미장착이며 모션은 미포함이다.
 - APK·AAB·IPA 생성이나 예약, 설치, 서명, 배포와 CI 실행은 보류했다. Codemagic의 무료 잔여 시간 및 해당 저장소만의 권한을 확인하기 전에는 수동 실행도 하지 않는다. iOS 시뮬레이터, 실기기, 실제 Duo 접힘 전환, 결제는 미검증이다. 사용자 확인 전 main 반영과 상용 가격 확정은 보류한다.
+
+## 2026-12-15 · 두 번째 날개 4종과 모델 19종 확인
+
+- GPT 작업 경로는 C:/Users/seo44/.codex/worktrees/madhand-cm-1215/pulselane, 브랜치는 codex/madhand-ios-simulator-20261215다. 796eb2f에서 public/art/*-wings.glb 4종을 서울 전용 서버에서 다시 생성한 관절 18개, 4박자 동작 1개씩의 모델로 교체했다. 앞선 관절 10개 모델은 이전 버전이다. src/render/의 WingFlight.ts, WingSparks.ts, ConcertDeck.ts, CanvasConcert.ts와 tests/wing-asset.cjs를 변경했다. 승인받은 계단 레일과 레이저, 검토용 가격을 유지했다.
+- F:/ChatGPT_Work/2026-10-28/madhand-codemagic-20261215/regalia-proof-193356/test.log 및 four-wings.png, phoenix.png, eclipse.png에서 검증 결과를 확인할 수 있다. 공통 FIFO의 PC 웹 검사 종료 코드 0. 데스크톱과 모바일 크기 비교, 25단계 일부 구간의 WebGL2 음원·모션·장식 9개, 상점 재장착을 확인했다. 새 날개 파일은 같은 결과 폴더의 상위 경로 아래 seoul-assets/MADHAND-Wings-Edition2.zip에 있다.
+- seoul-assets/MADHAND-3D-Viewer.html은 오프라인 열기와 모델 전환을 확인한 별도 전시실이다. aligned/MADHAND-3D-19.zip의 14개 캐릭터, 2개 몬스터, 3개 소품은 관절 변형과 복귀만 확인했다. 전시용 회전과 별개로 GLB 19개 모두 애니메이션 0개다. 캐릭터 14종 × 20개 동작은 0/280이며 게임 이벤트에 연결되지 않았다. 사용자에게 상태를 알렸다.
+- 추가 푸시, main 반영, APK·AAB·IPA 생성 및 예약은 보류 중이다. Codemagic 저장소 권한과 무료 잔여 시간 확인 전 무서명 iOS 실행 금지. 실제 시뮬레이터, 실기기, Duo 및 서명은 미검증이다.
