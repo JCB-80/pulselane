@@ -47,6 +47,9 @@ void main() {
   col+=ink*(.19+.12*fever)*exp(-max(edge,0.)*10.);
   col+=ink*(.38+.27*lit)*lit*pow(u,4.);
   col+=vec3(.016,.018,.02)*smoothstep(.33,.5,u)*metal;
+  // Keep the last stretch legible under the hit flash. Leave the lit rails intact.
+  float keyBed=smoothstep(.68,.96,u)*(1.-smoothstep(.32,.48,d));
+  col=mix(col,vec3(.035,.051,.094),.82*keyBed);
   float tick=fract((z-home)/2.14+phase);
   float seam=band(tick-.5,.006)*smoothstep(.34,.62,u);
   col*=1.-.44*seam;

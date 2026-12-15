@@ -1,6 +1,6 @@
 import {PerfectStreak} from './gameplay/PerfectStreak.ts';
 import {CastCues} from './gameplay/CastCues.ts';
-import { GAME_NAME, LANG } from './i18n/i18n';
+import { GAME_NAME, LANG, pick } from './i18n/i18n';
 import { beatGuard, type BeatGuard } from './gameplay/LeagueRules';
 import type { PracticeLoop, RankedRun, Receipt } from './services/ServerRankClient';
 import type { FailureCause } from './gameplay/InputFeedback';
@@ -354,7 +354,7 @@ class NeonBounceSekaiApp {
     this.input.setEnabled(true);
     this.clock.start(stage.buffer, (this.practice?.start??0)*this.baseSpeedMult, this.speedMult);
     this.fsm.transition('PLAYING');
-    this.hud.showRunMode(this.practice?'구간 연습 · '+this.practice.rate.toFixed(1)+'×':this.ranked?'시즌 랭킹':'로컬 연주');
+    this.hud.showRunMode(this.practice?pick('구간 연습','Practice','練習')+' · '+this.practice.rate.toFixed(1)+'×':this.ranked?pick('시즌 랭킹','Ranked','ランキング'):'');
   }
 
   private async handleClaimFreeGems(): Promise<void> {
@@ -370,9 +370,9 @@ class NeonBounceSekaiApp {
 
   private async handleBuyIap(sku: string): Promise<string> {
     const prod = IAP_PRODUCTS.find((p) => p.sku === sku);
-    if (!prod) return '상품을 찾을 수 없습니다.';
+    if (!prod) return pick('상품을 찾을 수 없어요.','Item not found.','商品が見つかりません。');
     if ((prod.kind === 'VIP_PASS' || prod.kind === 'REMOVE_ADS') && this.storage.getSave().adFreePass) {
-      return '이미 광고 제거 / VIP 혜택이 활성화되어 있습니다.';
+      return pick('이미 광고 제거 또는 VIP를 이용 중이에요.','You already have ad removal or VIP.','広告非表示またはVIPを利用中です。');
     }
     const res = await this.billing.purchaseProduct(prod);
     if (!res.ok) return res.message;
@@ -390,7 +390,7 @@ class NeonBounceSekaiApp {
       this.storage.addGems(awarded);
       this.sfx.playFeverStart();
       return isFirst
-        ? `🔥 첫 결제 2배 보너스 적용! 💎 +${awarded.toLocaleString()} 지급 완료!`
+        ? pick('첫 구매 2배 · ','First purchase ×2 · ','初回購入2倍 · ')+'+'+awarded.toLocaleString()+pick('젬',' gems','ジェム')
         : res.message;
     }
     this.sfx.playFeverStart();
@@ -407,7 +407,7 @@ class NeonBounceSekaiApp {
 
   private handleBuyOrEquipNoteSkin(skinId: NoteSkinId): string {
     const spec = NOTE_SKINS.find((s) => s.id === skinId);
-    if (!spec) return '노트 스킨을 찾을 수 없습니다.';
+    if (!spec) return pick('상품을 찾을 수 없어요.','Item not found.','商品が見つかりません。');
     const res = this.storage.buyOrEquipNoteSkin(skinId, spec.priceGems);
     if (res.ok) this.sfx.playFeverStart();
     return `${spec.icon} ${spec.name}: ${res.msg}`;
@@ -415,7 +415,7 @@ class NeonBounceSekaiApp {
 
   private handleBuyOrEquipHitSound(soundId: HitSoundPackId): string {
     const spec = HIT_SOUND_PACKS.find((s) => s.id === soundId);
-    if (!spec) return '타격음 팩을 찾을 수 없습니다.';
+    if (!spec) return pick('상품을 찾을 수 없어요.','Item not found.','商品が見つかりません。');
     const res = this.storage.buyOrEquipHitSound(soundId, spec.priceGems);
     if (res.ok) {
       this.sfx.setSoundPack(soundId);
@@ -434,7 +434,7 @@ class NeonBounceSekaiApp {
 
   private handleBuyOrEquipBeamShape(beamId: BeamShapeId): string {
     const spec = BEAM_SHAPE_CATALOG.find((b) => b.id === beamId);
-    if (!spec) return '빛기둥 모양을 찾을 수 없습니다.';
+    if (!spec) return pick('상품을 찾을 수 없어요.','Item not found.','商品が見つかりません。');
     const res = this.storage.buyOrEquipBeamShape(beamId, spec.priceGems);
     if (res.ok) this.hud.renderLobby();
     return `${spec.icon} ${spec.name}: ${res.msg}`;

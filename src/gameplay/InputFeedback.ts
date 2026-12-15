@@ -49,27 +49,19 @@ export function failureHint(cause: FailureCause): string {
   switch (cause) {
     case 'FAST':
       return pick(
-        '마지막 입력이 빨랐어요. 노트가 판정선에 닿을 때 눌러 보세요.',
-        'Last tap was too early. Tap right as the note hits the line.',
-        '最後のタップが早すぎました。判定線に重なる瞬間にタップ！'
+        '마지막 탭이 빨랐어요.', 'Last tap was early.', '最後のタップが早すぎました。'
       );
     case 'LATE':
       return pick(
-        '마지막 입력이 늦었어요. 노트가 판정선에 닿을 때 눌러 보세요.',
-        'Last tap was too late. Tap right as the note hits the line.',
-        '最後のタップが遅すぎました。判定線に重なる瞬間にタップ！'
+        '마지막 탭이 늦었어요.', 'Last tap was late.', '最後のタップが遅すぎました。'
       );
     case 'HOLD_RELEASE':
       return pick(
-        '마지막 롱 노트를 일찍 뗐어요. 끝까지 누른 뒤 손을 떼세요.',
-        'Released the hold note too early. Keep holding until the tail ends.',
-        'ロングノーツを早く離しました。最後まで押し続けましょう。'
+        '마지막 롱 노트를 일찍 뗐어요.', 'You let go too soon.', 'ロングノーツを早く離しました。'
       );
     case 'UNPLAYED':
       return pick(
-        '마지막 노트를 놓쳤어요. 노트가 내려오는 칸을 눌러 보세요.',
-        'Missed the last note. Tap the matching lane as it arrives.',
-        '最後のノーツを逃しました。落ちてくるレーンをタップ！'
+        '마지막 노트를 놓쳤어요.', 'You missed a note.', 'ノーツを逃しました。'
       );
   }
 }

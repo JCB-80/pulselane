@@ -1,8 +1,10 @@
+import { pick } from '../i18n/i18n.ts';
+import { claimed, equipped, free, premium, priceChanged, saveFailed } from '../i18n/shop.ts';
 import { isGuest, isHero, unlockedActors } from '../config/cast.ts';
 import {
   BUILTIN_TRACKS,
   GAME_CONFIG,
-  NOTE_SKINS,
+  BALL_SKINS, NOTE_SKINS, HIT_SOUND_PACKS, PROFILE_TITLE_CATALOG, BEAM_SHAPE_CATALOG,
   HIT_EFFECT_CATALOG,
   isWingEffect,
   SEASON_PASS_TIERS,
@@ -299,65 +301,60 @@ export class OfflineStorage {
 
   claimSeasonTier(level: number, isPrem: boolean): { ok: boolean; msg: string } {
     const tier = SEASON_PASS_TIERS.find((t) => t.level === level);
-    if (!tier) return { ok: false, msg: '단계를 찾을 수 없습니다.' };
-    if (this.data.seasonXp < tier.xpRequired) return { ok: false, msg: `XP 부족 (${this.data.seasonXp}/${tier.xpRequired})` };
-    if (isPrem) {
-      if (!this.data.seasonPassPremium) return { ok: false, msg: '프리미엄 시즌 패스 구매 후 수령 가능합니다.' };
-      if (this.data.claimedPremTiers.includes(level)) return { ok: false, msg: '이미 수령했습니다.' };
-      this.data.claimedPremTiers.push(level);
-      if (tier.premGems > 0) this.data.gems += tier.premGems;
-      if (tier.premUnlock) {
-        if (tier.premUnlock.kind === 'decor') {
-          this.unlockAndEquipDecors([tier.premUnlock.id as StageDecorId]);
-        } else if (tier.premUnlock.kind === 'noteSkin') {
-          const id = tier.premUnlock.id as NoteSkinId;
-          if (!this.data.unlockedNoteSkins.includes(id)) this.data.unlockedNoteSkins.push(id);
-          this.data.equippedNoteSkin = id;
-        } else if (tier.premUnlock.kind === 'sound') {
-          const id = tier.premUnlock.id as HitSoundPackId;
-          if (!this.data.unlockedHitSounds.includes(id)) this.data.unlockedHitSounds.push(id);
-          this.data.equippedHitSound = id;
-        }
+    if (!tier) return { ok: false, msg: pick('패스 단계 없음','Tier not found','対象レベルなし') };
+    if (this.data.seasonXp < tier.xpRequired) return { ok: false, msg: `XP ${this.data.seasonXp}/${tier.xpRequired}` };
+    if (isPrem && !this.data.seasonPassPremium)
+      return { ok: false, msg: pick('프리미엄 패스 전용','Premium pass required','プレミアムパス限定') };
+    const key = isPrem ? 'claimedPremTiers' : 'claimedFreeTiers';
+    if (this.data[key].includes(level)) return {ok:false, msg:claimed};
+    const next = { ...this.data, [key]: [...this.data[key], level] };
+    next.gems += isPrem ? tier.premGems : tier.freeGems;
+    const item = isPrem && tier.premUnlock;
+    if (item) {
+      if (item.kind === 'decor') {
+        const id = item.id as StageDecorId;
+        if (!next.unlockedDecors.includes(id)) next.unlockedDecors = [...next.unlockedDecors, id];
+        if (!next.equippedDecors.includes(id)) next.equippedDecors = [...next.equippedDecors, id];
+      } else if (item.kind === 'noteSkin') {
+        const id = item.id as NoteSkinId;
+        if (!next.unlockedNoteSkins.includes(id)) next.unlockedNoteSkins = [...next.unlockedNoteSkins, id];
+        next.equippedNoteSkin = id;
+      } else {
+        const id = item.id as HitSoundPackId;
+        if (!next.unlockedHitSounds.includes(id)) next.unlockedHitSounds = [...next.unlockedHitSounds, id];
+        next.equippedHitSound = id;
       }
-      this.persist();
-      return { ok: true, msg: `프리미엄 Lv.${level} 보상(${tier.premLabel}) 수령 완료!` };
     }
-    if (this.data.claimedFreeTiers.includes(level)) return { ok: false, msg: '이미 수령했습니다.' };
-    this.data.claimedFreeTiers.push(level);
-    this.data.gems += tier.freeGems;
-    this.persist();
-    return { ok: true, msg: `무료 Lv.${level} 보상(${tier.freeLabel}) 수령 완료!` };
+    if (!this.persist(next)) return {ok:false, msg:saveFailed};
+    Object.assign(this.data, next);
+    return {ok:true, msg:`${isPrem ? premium : free} Lv.${level} · ${claimed}`};
   }
 
   buyOrEquipNoteSkin(id: NoteSkinId, priceGems: number): { ok: boolean; msg: string } {
     const spec=NOTE_SKINS.find(s=>s.id===id);
-    if(!spec || spec.priceGems!==priceGems)return {ok:false,msg:'상품과 가격을 다시 확인하세요.'};
+    if(!spec || spec.priceGems!==priceGems)return {ok:false,msg:priceChanged};
     const items=this.data.unlockedNoteSkins;
     const owned=items.includes(id);
     return this.equipCosmetic(owned?0:spec.priceGems,{
       equippedNoteSkin:id,unlockedNoteSkins:owned?items:[...items,id],
-    },owned?'노트 스킨을 장착했습니다.':'노트 스킨을 구매하고 장착했습니다.');
+    },equipped(owned));
   }
 
   buyOrEquipHitSound(id: HitSoundPackId, priceGems: number): { ok: boolean; msg: string } {
-    if (this.data.unlockedHitSounds.includes(id)) {
-      this.data.equippedHitSound = id;
-      this.persist();
-      return { ok: true, msg: '타격음 팩을 적용했습니다!' };
-    }
-    if (this.data.gems < priceGems) return { ok: false, msg: `젬이 부족합니다! (필요: 💎 ${priceGems})` };
-    this.data.gems -= priceGems;
-    this.data.unlockedHitSounds.push(id);
-    this.data.equippedHitSound = id;
-    this.persist();
-    return { ok: true, msg: '타격음 팩 구매 & 적용 완료!' };
+    const spec = HIT_SOUND_PACKS.find(sound => sound.id === id);
+    if (!spec || spec.priceGems !== priceGems) return { ok:false, msg:priceChanged };
+    const items = this.data.unlockedHitSounds;
+    const owned = items.includes(id);
+    return this.equipCosmetic(owned ? 0 : spec.priceGems, {
+      equippedHitSound:id, unlockedHitSounds:owned ? items : [...items, id],
+    }, equipped(owned));
   }
 
   private equipCosmetic(cost: number, change: Partial<PlayerSaveData>, message: string): { ok: boolean; msg: string } {
-    if (this.data.gems < cost) return { ok: false, msg: `젬이 부족합니다! (필요: 💎 ${cost})` };
+    if (this.data.gems < cost) return { ok: false, msg: pick('젬 부족 · 필요 '+cost+'젬','Requires '+cost+' gems',cost+'ジェム必要です') };
     // Write the ownership and balance together. Keep the live object unchanged on failure.
     const next = { ...this.data, ...change, gems: this.data.gems - cost };
-    if (!this.persist(next)) return { ok: false, msg: '저장하지 못해 장착이 취소됐어요. 젬은 그대로예요.' };
+    if (!this.persist(next)) return { ok: false, msg: saveFailed };
     Object.assign(this.data, next);
     return { ok: true, msg: message };
   }
@@ -366,31 +363,33 @@ export class OfflineStorage {
     const item=HIT_EFFECT_CATALOG.find(effect=>effect.id===id);
     const items = this.data.unlockedHitEffects;
     const owned = items.includes(id);
-    if(!item || (!owned && priceGems!==item.priceGems))return {ok:false,msg:'히트 효과 가격을 다시 확인해 주세요.'};
+    if(!item || (!owned && priceGems!==item.priceGems))return {ok:false,msg:priceChanged};
     return this.equipCosmetic(owned ? 0 : item.priceGems, {
       equippedHitEffect: id, unlockedHitEffects: owned ? items : [...items, id],
-    }, owned ? '히트 이펙트를 적용했습니다!' : '히트 이펙트 구매 & 적용 완료!');
+    }, equipped(owned));
   }
 
   setPerformancePack(id: PerformancePackId | null): { ok: boolean; msg: string } {
-    if (id === null) return this.equipCosmetic(0, { equippedPerformancePack: null }, '이전 빛기둥과 EQ를 다시 적용했어요.');
+    if (id === null) return this.equipCosmetic(0, { equippedPerformancePack: null }, pick('이전 빛기둥과 EQ로 복원','Previous beam and EQ restored','元の光柱とEQに戻しました'));
     const pack = PERFORMANCE_PACKS.find(item => item.id === id);
-    if (!pack) return { ok: false, msg: '팩을 찾을 수 없습니다.' };
+    if (!pack) return { ok: false, msg: pick('팩 없음','Pack not found','パックなし') };
     const items = this.data.unlockedPerformancePacks;
     const owned = items.includes(id);
     // Leave the individual slots intact so removing the set is reversible.
     return this.equipCosmetic(owned ? 0 : pack.priceGems, {
       equippedPerformancePack: id, unlockedPerformancePacks: owned ? items : [...items, id],
-    }, '3D 팩을 장착했어요.');
+    }, equipped(owned));
   }
 
   buyOrEquipBeamShape(id: BeamShapeId, priceGems: number): { ok: boolean; msg: string } {
+    const spec = BEAM_SHAPE_CATALOG.find(beam => beam.id === id);
+    if (!spec || spec.priceGems !== priceGems) return { ok:false, msg:priceChanged };
     const items = this.data.unlockedBeamShapes;
     const owned = items.includes(id);
     return this.equipCosmetic(owned ? 0 : priceGems, {
       equippedPerformancePack: null,
       equippedBeamShape: id, unlockedBeamShapes: owned ? items : [...items, id],
-    }, owned ? '빛기둥 모양을 적용했습니다!' : '빛기둥 모양 구매 & 적용 완료!');
+    }, equipped(owned));
   }
 
   restoreServerCosmetics(ids:readonly string[]):boolean {
@@ -408,27 +407,23 @@ export class OfflineStorage {
 
   buyOrEquipRailEq(id: RailEqId): { ok: boolean; msg: string } {
     const spec = RAIL_EQS.find(s => s.id === id);
-    if (!spec) return { ok: false, msg: '레일 EQ를 찾을 수 없습니다.' };
+    if (!spec) return { ok: false, msg: pick('레일 EQ 없음','EQ not found','EQなし') };
     const items = this.data.unlockedRailEqs;
     const owned = items.includes(id);
     return this.equipCosmetic(owned ? 0 : spec.priceGems, {
       equippedPerformancePack: null,
       equippedRailEq: id, unlockedRailEqs: owned ? items : [...items, id],
-    }, '레일 EQ를 장착했습니다.');
+    }, equipped(owned));
   }
 
   buyOrEquipTitle(id: ProfileTitleId, priceGems: number): { ok: boolean; msg: string } {
-    if (this.data.unlockedTitles.includes(id)) {
-      this.data.equippedTitle = id;
-      this.persist();
-      return { ok: true, msg: '랭킹 칭호 프레임을 적용했습니다!' };
-    }
-    if (this.data.gems < priceGems) return { ok: false, msg: `젬이 부족합니다! (필요: 💎 ${priceGems})` };
-    this.data.gems -= priceGems;
-    this.data.unlockedTitles.push(id);
-    this.data.equippedTitle = id;
-    this.persist();
-    return { ok: true, msg: '랭킹 칭호 프레임 구매 & 적용 완료!' };
+    const spec = PROFILE_TITLE_CATALOG.find(title => title.id === id);
+    if (!spec || spec.priceGems !== priceGems) return { ok:false, msg:priceChanged };
+    const items = this.data.unlockedTitles;
+    const owned = items.includes(id);
+    return this.equipCosmetic(owned ? 0 : spec.priceGems, {
+      equippedTitle:id, unlockedTitles:owned ? items : [...items, id],
+    }, equipped(owned));
   }
 
   private unlockAndEquipDecors(ids: StageDecorId[]): void {
@@ -440,14 +435,14 @@ export class OfflineStorage {
 
   buyOrToggleDecor(id: StageDecorId, priceGems: number): { ok: boolean; msg: string } {
     const spec = STAGE_DECORS.find(d => d.id === id);
-    if (!spec || spec.priceGems !== priceGems) return { ok: false, msg: '상품과 가격을 다시 확인하세요.' };
+    if (!spec || spec.priceGems !== priceGems) return { ok: false, msg: priceChanged };
     const { unlockedDecors, equippedDecors } = this.data;
     const owned = unlockedDecors.includes(id);
     const remove = owned && equippedDecors.includes(id);
     return this.equipCosmetic(owned ? 0 : spec.priceGems, {
       unlockedDecors: owned ? unlockedDecors : [...unlockedDecors, id],
       equippedDecors: remove ? equippedDecors.filter(d => d !== id) : [...new Set([...equippedDecors, id])],
-    }, remove ? '배치를 해제했습니다.' : owned ? '다시 배치했습니다.' : '구매하고 배치했습니다.');
+    }, remove ? pick('무대에서 해제','Removed from stage','ステージから外しました') : equipped(owned));
   }
 
   addShields(qty: number): void {
@@ -502,17 +497,13 @@ export class OfflineStorage {
   }
 
   unlockOrEquipSkin(skinId: string, price: number): boolean {
-    if (this.data.unlockedSkins.includes(skinId)) {
-      this.data.equippedSkin = skinId;
-      this.persist();
-      return true;
-    }
-    if (this.data.gems < price) return false;
-    this.data.gems -= price;
-    this.data.unlockedSkins.push(skinId);
-    this.data.equippedSkin = skinId;
-    this.persist();
-    return true;
+    const item = BALL_SKINS.find(skin => skin.id === skinId);
+    if (!item || item.priceGems !== price) return false;
+    const items = this.data.unlockedSkins;
+    const owned = items.includes(skinId);
+    return this.equipCosmetic(owned ? 0 : price, {
+      equippedSkin:skinId, unlockedSkins:owned ? items : [...items, skinId],
+    }, equipped(owned)).ok;
   }
 
   setSyncOffset(sec: number): void {

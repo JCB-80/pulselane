@@ -137,7 +137,7 @@ export function drawPillar(ctx: Pen, shape: BeamShapeId, lane: number,
   strength: number, energy: number, tier: number, nowSec: number, reduced: boolean): void {
   if (strength <= .01 && energy <= .01) return;
   const life = reduced ? 0 : energy;
-  const pillarH = height * (reduced ? .055 : Math.max(.13 + strength*.2, (.225 + tier*.033) * (.54 + life*.46)));
+  const pillarH = height * (shape === 'aurora_flame' && !reduced ? .65 : 1) * (reduced ? .055 : Math.max(.13 + strength*.2, (.225 + tier*.033) * (.54 + life*.46)));
   const pillarW = width * (.72 + strength*.2);
   const coreW = pillarW * .32;
   const pTopY = jSpan.y - pillarH;
@@ -247,7 +247,7 @@ export function drawPillar(ctx: Pen, shape: BeamShapeId, lane: number,
     ctx.globalAlpha = 1;
   } else {
     const corePillar = ctx.createLinearGradient(0, jSpan.y, 0, pTopY + pillarH * 0.22);
-    corePillar.addColorStop(0, `rgba(255, 255, 255, ${(Math.min(0.95, strength * 1.35)).toFixed(3)})`);
+    corePillar.addColorStop(0, `rgba(110, 235, 255, ${(Math.min(0.42, strength * 0.72)).toFixed(3)})`);
     corePillar.addColorStop(0.3, `rgba(${rgb}, ${(strength * 0.72).toFixed(3)})`);
     corePillar.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = corePillar;
@@ -260,8 +260,8 @@ export function drawPillar(ctx: Pen, shape: BeamShapeId, lane: number,
     ctx.fill();
   }
   const baseFlare = ctx.createRadialGradient(jSpan.cx, jSpan.y, 2, jSpan.cx, jSpan.y, pillarW * 0.65);
-  baseFlare.addColorStop(0, `rgba(255, 255, 255, ${(Math.min(0.95, strength * 1.2)).toFixed(3)})`);
-  baseFlare.addColorStop(0.45, `rgba(${rgb}, ${(strength * 0.75).toFixed(3)})`);
+  baseFlare.addColorStop(0, `rgba(110, 235, 255, ${(Math.min(0.42, strength * 0.7)).toFixed(3)})`);
+  baseFlare.addColorStop(0.45, `rgba(${rgb}, ${(strength * 0.47).toFixed(3)})`);
   baseFlare.addColorStop(1, `rgba(${rgb}, 0)`);
   ctx.fillStyle = baseFlare;
   ctx.fillRect(jSpan.cx - pillarW * 0.65, jSpan.y - pillarW * 0.4, pillarW * 1.3, pillarW * 0.75);

@@ -1,5 +1,6 @@
 import type { TrackSpec } from '../config/gameConfig';
 import { recordedBeats } from '../modes/StageTourMode';
+import { pick } from '../i18n/i18n';
 import { icon } from './ConsoleControls';
 
 const duration=(s:number)=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -24,17 +25,17 @@ export function practiceControls(track:TrackSpec,max:number) {
         <defs><clipPath id="nb-selection"><rect height="36" width="0"/></clipPath></defs>
         <g id="nb-bars">${wave}</g><use href="#nb-bars" clip-path="url(#nb-selection)" fill="currentColor"/>
       </svg>
-      <input type="range" id="nb-loop-left" min="0" max="${max}" value="0" aria-label="시작 위치">
-      <input type="range" id="nb-loop-right" min="0" max="${max}" value="${end}" aria-label="종료 위치">
+      <input type="range" id="nb-loop-left" min="0" max="${max}" value="0" aria-label="${pick('시작 위치','Loop start','開始位置')}">
+      <input type="range" id="nb-loop-right" min="0" max="${max}" value="${end}" aria-label="${pick('종료 위치','Loop end','終了位置')}">
     </div>
     <div class="nb-loop-scale"><span>0:00</span><output id="nb-loop-duration"></output><span>${duration(max)}</span></div>
     <div class="nb-practice">
-      <label>시작 (초)<input id="nb-loop-a" type="number" inputmode="numeric" value="0" min="0" max="${max-3}"></label>
-      <label>종료 (초)<input id="nb-loop-b" type="number" inputmode="numeric" value="${end}" min="3" max="${max}"></label>
-      <label>배속<span class="nb-rate"><select id="nb-loop-rate">${[.7,.8,.9,1,1.1,1.2].map(r=>`<option ${r===1?'selected':''} value="${r}">${r.toFixed(1)}×</option>`).join('')}</select>${icon('next')}</span></label>
+      <label>${pick('시작 (초)','Start (s)','開始 (秒)')}<input id="nb-loop-a" type="number" inputmode="numeric" value="0" min="0" max="${max-3}"></label>
+      <label>${pick('종료 (초)','End (s)','終了 (秒)')}<input id="nb-loop-b" type="number" inputmode="numeric" value="${end}" min="3" max="${max}"></label>
+      <label>${pick('배속','Speed','速度')}<span class="nb-rate"><select id="nb-loop-rate">${[.7,.8,.9,1,1.1,1.2].map(r=>`<option ${r===1?'selected':''} value="${r}">${r.toFixed(1)}×</option>`).join('')}</select>${icon('next')}</span></label>
     </div>
-    <button class="nb-btn nb-primary" id="nb-loop-start">${icon('play')}반복 연습 시작</button>
-    <small id="nb-practice-note" role="status">연습은 기록과 코인에 반영되지 않습니다.</small>
+    <button class="nb-btn nb-primary" id="nb-loop-start">${icon('play')}${pick('반복 연습 시작','Start loop','リピート練習')}</button>
+    <small id="nb-practice-note" role="status">${pick('연습 중에는 기록과 코인이 바뀌지 않아요.','Practice leaves scores and coins unchanged.','練習では記録とコインは変わりません。')}</small>
   </div>`;
 }
 
@@ -51,7 +52,7 @@ export function bindPractice(root:HTMLElement,max:number,begin:(loop:{start:numb
     const start=a.valueAsNumber,end=b.valueAsNumber;
     const valid=a.validity.valid && b.validity.valid && end-start>=3 && start>=0 && end<=max;
     go.disabled=!valid;
-    note.textContent=valid?hint:'곡 안에서 3초 이상 선택하세요.';
+    note.textContent=valid?hint:pick('3초 이상 선택하세요.','Select at least 3 seconds.','3秒以上選択してください。');
     if(!valid)return;
     left.value=String(start);right.value=String(end);
     left.setAttribute('aria-valuetext',duration(start));right.setAttribute('aria-valuetext',duration(end));

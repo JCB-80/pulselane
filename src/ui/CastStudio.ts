@@ -7,15 +7,21 @@ import {TIERS} from '../gameplay/LeagueRules';
 import {pick} from '../i18n/i18n';
 import type {OfflineStorage} from '../services/OfflineStorage';
 
-const labels:Record<Clip,string>={
-  idle:'호흡',hello:'손 인사',ready:'준비',step:'스텝',perfect:'퍼펙트',great:'고개 끄덕이기',
-  hold:'롱 노트',flick:'플릭',combo:'콤보 댄스',fever:'피버 점프',shieldBreak:'실드 파괴',shieldRestore:'실드 복구',
-  miss:'실수',lastChance:'라스트 찬스',plead:'응원 요청',cry:'울음',revive:'부활',sleep:'잠들기',victory:'승리',heart:'하트 날리기',
-  standby:'대기',pulse:'맥동',sweep:'스윕',finale:'피날레'
+const labels:Record<Clip,[string,string,string]>={
+  idle:['호흡','Breathe','ひと息'],hello:['손 인사','Wave','手を振る'],ready:['준비','Get ready','構える'],
+  step:['스텝','Step','ステップ'],perfect:['퍼펙트','Perfect','パーフェクト'],great:['끄덕이기','Nod','うなずく'],
+  hold:['롱 노트','Hold','長押し'],flick:['플릭','Flick','フリック'],combo:['콤보 댄스','Combo dance','コンボダンス'],
+  fever:['피버 점프','Fever jump','フィーバー'],shieldBreak:['실드 파괴','Shield break','シールド破壊'],
+  shieldRestore:['실드 회복','Shield refill','シールド回復'],miss:['실수','Miss','ミス'],
+  lastChance:['마지막 기회','Last chance','ラストチャンス'],plead:['응원 요청','Cheer me on','応援して'],
+  cry:['울음','Cry','泣く'],revive:['부활','Revive','復活'],sleep:['잠들기','Sleep','眠る'],
+  victory:['승리','Victory','勝利'],heart:['하트 날리기','Send hearts','ハートを送る'],
+  standby:['대기','Stand by','待機'],pulse:['맥동','Pulse','パルス'],sweep:['스윕','Sweep','スイープ'],finale:['피날레','Finale','フィナーレ']
 };
-function title(id:number){const [,ko,en]=CAST[id-1];return pick(ko,en,en)}
+const japaneseCast=['クマ','カワウソ','ハチワレ猫','パンダ','キツネ','ペンギン','子犬','トラ','コアラ','レッサーパンダ','カエル','子羊','アライグマ','王冠ウサギ','ベースインプ','炎の竜','ウーファー','レーザー','スポットライト'];
+function title(id:number){const [,ko,en]=CAST[id-1];return pick(ko,en,japaneseCast[id-1])}
 export function passCastNames(level:number){return PASS_CAST.filter(id=>passLevel(id)===level).map(title).join(' · ')}
-const motionLabel=(id:Clip)=>pick(labels[id],id,id);
+const motionLabel=(id:Clip)=>pick(...labels[id]);
 
 // Only one menu portrait renderer. Never make a WebGL context per row.
 // Rank polls, returning to the lobby and rapid selections invalidate old mounts.
@@ -140,14 +146,14 @@ export function mountCastStudio(host:HTMLElement,storage:OfflineStorage){
     const owned=unlockedActors(save.bestCastTier,save.claimedPremTiers).includes(current)||isGuest(current);
     const tier=TIER_CAST.indexOf(current);
     show.setAttribute('aria-pressed',String(save.showCast));
-    show.textContent=save.showCast?pick('무대에서 숨기기','Hide cast','非表示'):pick('무대에 표시','Show cast','表示');
+    show.textContent=save.showCast?pick('출연진 숨기기','Hide cast','非表示'):pick('출연진 표시','Show cast','表示');
     equip.disabled=prop||active||!owned;
-    equip.textContent=prop?pick('장비 연동','Linked','連動'):active?pick('선택 중','Selected','選択中'):owned?pick('선택하기','Select','選択'):pick('잠김','Locked','ロック');
+    equip.textContent=prop?pick('장비 연동','Linked','連動'):active?pick('선택됨','Selected','選択中'):owned?pick('선택하기','Select','選択'):pick('잠김','Locked','ロック');
     meta.textContent=prop
       ?pick(['주변에서 우퍼 스피커를 켜면 함께 움직입니다.','주변에서 레이저를 켜면 함께 움직입니다.','주변에서 무대 조명을 켜면 함께 움직입니다.'][current-17],'Linked to the matching stage decoration.','ステージ演出と連動します。')
       :owned?title(save.hero)+'  ·  '+(save.monster?title(save.monster):pick('스테이지별 몬스터','Stage monster','ステージ別モンスター'))
-      :tier>=0?pick(TIERS[tier]+' 최초 달성 보상','Reach tier '+(tier+1),'ランク '+(tier+1))
-      :pick('프리미엄 패스 '+passLevel(current)+'단계 수령 보상','Claim premium level '+passLevel(current),'プレミアム Lv.'+passLevel(current));
+      :tier>=0?pick(TIERS[tier]+' 달성 시 해금','Reach tier '+(tier+1),'ランク '+(tier+1))
+      :pick('프리미엄 패스 '+passLevel(current)+'단계 보상','Claim premium level '+passLevel(current),'プレミアム Lv.'+passLevel(current));
   }
   const replay=host.querySelector<HTMLButtonElement>('[data-replay]')!;
   const toggle=host.querySelector<HTMLButtonElement>('[data-play-motion]')!;

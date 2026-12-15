@@ -107,9 +107,9 @@ export class PerformanceRig {
       column.scale.set(.40+.023*tier,height,.29);
       const color=veil?0x36ffce:prism?0xff59a2:0xffb349;
       pool.material.color.setHex(color);
-      pool.material.opacity=u.power.value*.77;
+      pool.material.opacity=u.power.value*.46;
       flare.material.color.setHex(veil?0x8dffe9:prism?0xffeac0:0xffdf99);
-      flare.material.opacity=u.power.value;
+      flare.material.opacity=u.power.value*.42;
       curtains.visible=!reduced&&veil&&e>.01;
       rings.visible=!reduced&&!prism&&!veil&&e>.01;
       rays.visible=!reduced&&prism&&e>.01;

@@ -100,3 +100,49 @@ assert(restoredWings.restoreServerCosmetics([...wings,...wings]));
 assert(wings.every(id=>restoredWings.getSave().unlockedHitEffects.includes(id)));
 assert.equal(restoredWings.getSave().gems,before.gems);
 console.log('4 wings: catalogue price, unique purchase, free switching, restoration');
+
+// A success message must mean the new balance and the selection survived a reload.
+for (const [method, id, price, key] of [
+  ['buyOrEquipHitSound', 'mech_blue', 200, 'equippedHitSound'],
+  ['buyOrEquipTitle', 'neon_rookie', 180, 'equippedTitle'],
+]) {
+  saved = JSON.stringify(before);
+  fault = true;
+  const store = new OfflineStorage();
+  const initial = store.getSave()[key];
+  assert.equal(store[method](id, price).ok, false, method + ' cannot claim success on a failed save');
+  assert.equal(store.getSave().gems, before.gems);
+  assert.equal(store.getSave()[key], initial);
+  fault = false;
+  assert.equal(store[method](id, 0).ok, false);
+  assert(store[method](id, price).ok);
+  assert(store[method](id, price).ok);
+  const loaded = new OfflineStorage().getSave();
+  assert.equal(loaded[key], id);
+  assert.equal(loaded.gems, before.gems - price);
+}
+saved = JSON.stringify({ ...before, seasonXp:1000, seasonPassPremium:true });
+const passStore = new OfflineStorage();
+fault = true;
+assert.equal(passStore.claimSeasonTier(5, true).ok, false);
+assert.equal(passStore.getSave().gems, before.gems);
+assert(!passStore.getSave().claimedPremTiers.includes(5));
+fault = false;
+assert(passStore.claimSeasonTier(5, true).ok);
+assert(!passStore.claimSeasonTier(5, true).ok);
+assert.equal(new OfflineStorage().getSave().gems, before.gems + 250);
+assert.equal(new OfflineStorage().getSave().equippedNoteSkin, 'holo_rainbow');
+console.log('Sound, title and premium claim failure, retry, reload and single charge passed.');
+saved = JSON.stringify(before);
+const accentStore = new OfflineStorage();
+fault = true;
+assert(!accentStore.unlockOrEquipSkin('neon_cat',180));
+assert.equal(accentStore.getSave().gems,600);
+fault = false;
+assert(!accentStore.unlockOrEquipSkin('neon_cat',0));
+assert(accentStore.unlockOrEquipSkin('neon_cat',180));
+assert.equal(new OfflineStorage().getSave().gems,420);
+assert(!accentStore.buyOrEquipBeamShape('lightning_bolt',0).ok);
+assert(accentStore.buyOrEquipBeamShape('lightning_bolt',300).ok);
+assert.equal(new OfflineStorage().getSave().gems,120);
+console.log('Stage accent and beam price checks passed.');

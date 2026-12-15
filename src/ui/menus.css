@@ -21,7 +21,8 @@
   display:flex; gap:8px; align-items:center;
 }
 .nb-menu-head {
-  padding:12px var(--pad) 14px; background:linear-gradient(166deg,#28365390,#142036 87%);
+  flex:none;
+  padding:8px var(--pad) 10px; background:linear-gradient(166deg,#28365390,#142036 87%);
   border-bottom:1px solid #9bc9ff20;
 }
 .nb-menu-head h3,.nb-studio .nb-menu-head h3 {
@@ -35,8 +36,8 @@
   border-radius:9px; background:#070f20bd; padding:6px 9px; box-shadow:inset 0 1px 2px #020718b3,0 1px #ffffff1f;
 }
 .nb-menu-head .nb-menu-key,.nb-menu-head #nb-close-studio {
-  flex:none; justify-content:center; width:38px; height:36px; border-radius:11px;
-  background:var(--key-face); padding:0; color:#dfecff; --depth:2px;
+  flex:none; justify-content:center; width:44px; height:44px; border-radius:11px;
+  padding:0; color:#dfecff;
 }
 .nb-menu-key .nb-icon { width:18px; height:18px; }
 .nb-menu-key:disabled .nb-icon { animation:nb-disc-spin .8s linear infinite; }
@@ -50,14 +51,14 @@
 .nb-menu-body .nb-btn,.nb-life .nb-btn {font-size:13px; letter-spacing:-.2px; font-weight:750}
 .nb-menu-body .nb-btn.nb-primary,.nb-menu-body #nb-nick-save {
   justify-content:center; gap:8px; border-radius:12px; min-height:44px;
-  color:#051f32; font-size:14px; font-weight:850; letter-spacing:-.35px;
-  background:linear-gradient(#c3fbff,#87eeff 13%,#47c9f3 84%,#56dbfd);
-  --lip:#13638b; --bed:#041427; --light:#fff; --bloom:#39cfff25;
-  text-shadow:0 1px #dfffff66;
+  color:white; font-size:14px; font-weight:800; letter-spacing:-.25px;
+  background:linear-gradient(#2563eb,#1d4ed8);
+  --lip:#123481; --bed:#07112a; --light:#b9d8ffbc; --bloom:#326eef26;
+  text-shadow:0 1px #0a2a64;
 }
 .nb-menu-body .nb-primary .nb-icon {width:15px; height:15px; filter:none}
 .nb-panel :is(input:not([type=range]),select) {
-  width:100%; min-width:0; height:42px; color-scheme:dark; font:inherit; font-size:15px;
+  width:100%; min-width:0; height:44px; color-scheme:dark; font:inherit; font-size:15px;
   font-weight:700; font-variant-numeric:tabular-nums; color:#f4f9ff; border:1px solid #3c4c69;
   background:#060e1e; box-shadow:inset 0 3px 6px #02060d99,0 1px #d3ecff20;
   border-radius:9px; padding:0 10px; user-select:text; outline:none;
@@ -66,10 +67,33 @@
 .nb-insignia {display:block; flex:none; filter:drop-shadow(0 4px 5px #0008)}
 .nb-ranking-key>.nb-insignia {width:38px; height:34px}
 .nb-inventory .nb-icon {width:17px; height:17px}
-.nb-lobby :is(.nb-pills,.nb-dock-row) .nb-btn {background:var(--key-face);letter-spacing:-.2px}
+.nb-lobby .nb-dock-row .nb-btn {background:var(--key-face);letter-spacing:-.2px}
+.nb-lobby .nb-pills .nb-btn,.nb-panel .nb-sec-btn,.nb-menu-head .nb-menu-key,
+.nb-menu-head #nb-close-studio,.nb-modes .nb-tab:not(.active),.nb-studio-tabs .nb-tab:not(.active) {
+  --depth:1.5px; --lip:#101b2e; --light:#61738d66; --bed:#030917;
+  background:linear-gradient(#233148,#1e293b); border:1px solid #334155;
+  color:#d8e4f6; letter-spacing:-.2px;
+}
+.nb-panel .nb-btn:disabled:not(.nb-menu-key) {
+  background:#141b2d; color:#a9b9d0; opacity:1; filter:none;
+  box-shadow:inset 0 0 0 1px #2e3b52; text-shadow:none;
+}
+.nb-panel .nb-shop-row .nb-btn, .nb-panel .nb-btn.nb-sec-btn, .nb-panel .nb-btn.nb-buy-pill,
+.nb-studio .nb-fx-sections button, .nb-panel .nb-fx-options button, .nb-panel .nb-beam-levels button,
+.nb-panel .nb-menu-body .nb-fx-header button.nb-btn, .nb-panel .nb-menu-body .nb-fx-hint button.nb-btn,
+.nb-cast-pass summary, .nb-panel .nb-cast-choice .nb-btn, .nb-result-actions .nb-btn { min-height:44px; }
+.nb-cast-pass summary {line-height:44px}
+.nb-panel .nb-studio-tabs {flex:none}
+.nb-panel .nb-menu-head h3,.nb-panel .nb-menu-head h3 span {min-width:0}
+.nb-panel .nb-menu-head h3 span {overflow:hidden;text-overflow:ellipsis}
+.nb-lobby .nb-ranking-key:not([data-server-online]) {min-height:46px}
+.nb-ranking-key:not([data-server-online]) .nb-ranking-title strong {font-size:12px;color:#c6d5eb;font-weight:650}
+.nb-ranking-key:not([data-server-online]) .nb-ranking-current:empty {display:none}
+.nb-ranking-key:not([data-server-online]) small:not(:has(b)) {display:none}
+.nb-panel .nb-cast-choice label {min-width:0}
 .nb-studio-tabs,.nb-cal-keys {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px;}
 .nb-studio-tabs {padding:12px var(--pad) 0}
-.nb-studio-tabs .nb-btn.nb-tab {min-height:36px;font-size:13px;}
+.nb-studio-tabs .nb-btn.nb-tab {min-height:44px;font-size:13px;}
 .nb-menu-body .nb-shop-row {
   border-radius:13px; background:#17243a; box-shadow:inset 0 1px #ebf7ff0d;
   padding:12px 10px; border:1px solid #52658448; gap:8px;
@@ -77,15 +101,23 @@
 .nb-menu-body .nb-shop-row.vip {border-color:#7399a9;background:linear-gradient(112deg,#174055,#172942)}
 .nb-menu-body .nb-shop-name,.nb-menu-body .nb-decor-item strong {font-size:13px;line-height:1.35; font-weight:750}
 .nb-menu-body .nb-shop-desc,.nb-menu-body .nb-decor-item p {font-size:11.5px;line-height:1.5;color:var(--sub)}
-.nb-menu-body .nb-buy-pill {min-height:35px;padding:7px 10px; font-size:12px; flex:none}
-.nb-menu-body .nb-fx-header .nb-btn,.nb-menu-body .nb-fx-hint .nb-btn {min-height:31px;font-size:11px}
-.nb-menu-body .nb-fx-options button,.nb-menu-body .nb-beam-levels button {font-size:11px;min-height:32px}
+.nb-menu-body .nb-buy-pill {min-height:44px;padding:7px 10px; font-size:12px; flex:none}
+.nb-menu-body .nb-fx-header .nb-btn,.nb-menu-body .nb-fx-hint .nb-btn {min-height:44px;font-size:11px}
+.nb-menu-body .nb-fx-options button,.nb-menu-body .nb-beam-levels button {font-size:11px;min-height:44px}
 .nb-menu-body .nb-buy-pill:disabled {color:#c9d6ec;background:#0c1527;opacity:1!important;text-shadow:none;filter:none}
 .nb-menu-body .nb-buy-pill.gold:disabled,.nb-pass-head span:last-child,.nb-pass .nb-menu-value {color:#ffd590}
 .nb-pass-head,.nb-menu-body .nb-pass-tier { display:grid;grid-template-columns:58px minmax(0,1fr) minmax(0,1.28fr);gap:7px;text-align:center; padding:8px; }
 .nb-pass-head {color:var(--sub);font-size:12px;font-weight:800;padding-block:0}
 .nb-pass-list {display:grid;gap:7px}
 .nb-pass-tier .nb-buy-pill {padding-inline:2px;}
+.nb-pass-tier .nb-buy-pill:has(small) {flex-direction:column;gap:2px}
+.nb-pass-tier .nb-buy-pill small {display:block;font-size:11px}
+.nb-pass-tier .nb-buy-pill small .nb-icon {height:12px;width:12px}
+.nb-shop-confirm {grid-column:1/-1;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.nb-shop-confirm span {font-size:12px;word-break:keep-all;color:var(--ink)}
+.nb-shop-confirm .nb-btn {padding:8px 12px;min-height:44px;flex:none}
+.nb-shop-confirm .nb-btn[data-accept] {background:#1d4ed8;color:white}
+.nb-shop-confirm .nb-btn:disabled {cursor:default}
 .nb-pass .nb-league-brief {font-size:12px;color:var(--sub)}
 .nb-store .nb-stage-tag {font-size:10px;line-height:1.4;}
 .nb-cal-keys {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -127,22 +159,27 @@
 }
 .nb-res-pill .nb-icon {width:14px; height:14px}
 #nb-season-result {grid-column:1/-1;font-size:12px;border:0;background:transparent;color:#ffda97}
-.nb-result-actions .nb-btn {gap:4px;min-height:43px;border-radius:11px}
+.nb-result-actions .nb-btn {gap:4px;min-height:44px;border-radius:11px}
 .nb-result-actions .nb-icon {width:14px;height:14px}
 .nb-result-actions #nb-res-retry:last-child {background:linear-gradient(#bcf8ff,#52d3f7 85%); --lip:#1976a0;color:#082135!important;text-shadow:none}
 .nb-life-title strong {display:flex;align-items:center;gap:8px;font-size:19px}
 .nb-life-title .nb-icon {color:#ff7b8d;width:22px;height:22px}
-.nb-life-title b {font-size:18px;font-variant-numeric:tabular-nums}
+.nb-life-title b {font-size:28px;color:#ff647c;font-variant-numeric:tabular-nums}
 .nb-life .nb-life-stage {text-align:left;font-weight:650;color:#d6e7fc}
 .nb-life .nb-life-info small {font-size:11.5px;color:#dae8ff;font-weight:600}
 .nb-life .nb-life-info {font-size:14px;line-height:1.65}
 .nb-life .nb-life-option small {color:#b8cee7;font-size:11.5px}
-.nb-life .nb-life-option .nb-btn {font-size:14px}
+.nb-life .nb-life-option .nb-btn {font-size:14px;min-height:44px}
+.nb-life #nb-revive-ticket,.nb-life #nb-revive-coin:enabled {
+  min-height:52px; font-size:16px; font-weight:800;
+  color:white; background:linear-gradient(#e72458,#c11549);
+  --light:#ffb8c7; --lip:#7c112f; --bloom:#ff3b6b36;
+}
 .nb-life .nb-life-option+.nb-life-option {border-top:0;padding:0}
 .nb-life #nb-revive-stop {background:#1a263e;color:#c4d5ef}
 @media(max-width:350px),(max-height:660px) {
   .nb-modal-bg .nb-card.nb-life {gap:8px;padding:12px}
-  .nb-life .nb-life-option .nb-btn {min-height:39px;padding:9px 4px}
+  .nb-life .nb-life-option .nb-btn {min-height:44px;padding:9px 4px}
   .nb-life-actions {gap:9px}
   .nb-modal-bg .nb-card.nb-res-card {gap:6px;padding:12px}
   .nb-res-card .nb-res-pill {font-size:10px}
@@ -160,11 +197,11 @@
   box-shadow:0 2px #107cb5,0 3px 6px #01081c;
 }
 
-.nb-menu-body .nb-fx-sections .nb-tab {font-size:clamp(11px,3.15vw,13px);letter-spacing:-.2px;min-height:35px;padding-inline:0}
+.nb-menu-body .nb-fx-sections .nb-tab {font-size:clamp(11px,3.15vw,13px);letter-spacing:-.2px;min-height:44px;padding-inline:0}
 .nb-hit-panel .nb-fx-options {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .nb-hit-panel .nb-fx-options .nb-btn {padding:6px 1px;white-space:nowrap;word-break:keep-all}
 .nb-pack-panel .nb-fx-options {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-.nb-menu-body .nb-pack-panel .nb-fx-options button {font-size:clamp(10px,3.35vw,13px);letter-spacing:-.18px;padding-inline:0;min-height:38px;white-space:nowrap;word-break:keep-all}
+.nb-menu-body .nb-pack-panel .nb-fx-options button {font-size:clamp(10px,3.35vw,13px);letter-spacing:-.18px;padding-inline:0;min-height:44px;white-space:nowrap;word-break:keep-all}
 .nb-pack-panel .nb-fx-offer strong {font-size:15px}
 .nb-pack-panel .nb-fx-offer p {font-size:12px;line-height:1.48;text-wrap:pretty}
 .nb-pack-panel .nb-fx-hint {font-size:11.5px;color:#bfcee3;letter-spacing:-.15px}
@@ -200,7 +237,7 @@
     object-fit:contain;object-position:center
   }
   .nb-pack-panel .nb-fx-stage {background:linear-gradient(90deg,#13213a,#06101e 15% 85%,#13213a)}
-  .nb-menu-body .nb-pack-panel .nb-fx-options button {min-height:35px;padding:6px 0}
+  .nb-menu-body .nb-pack-panel .nb-fx-options button {min-height:44px;padding:6px 0}
   .nb-pack-panel .nb-fx-offer p {font-size:11.5px}
   .nb-pack-panel .nb-fx-hint {font-size:11px}
 }
@@ -235,7 +272,7 @@
 .nb-cast-choice {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .nb-cast-choice label {font-size:12px;font-weight:750;color:var(--sub)}
 .nb-cast-choice select {width:100%;display:block;margin-top:5px;min-height:42px;color:#f5faff;background:#1b2e4d;border:1px solid #afdbff4d;border-radius:10px;padding-inline:6px;cursor:pointer;font-size:14px;font-weight:700}
-.nb-menu-body .nb-cast-choice .nb-btn {padding:9px 3px;letter-spacing:-.2px;font-size:13px;white-space:nowrap;word-break:keep-all;min-height:40px}
+.nb-menu-body .nb-cast-choice .nb-btn {padding:9px 3px;letter-spacing:-.2px;font-size:13px;white-space:nowrap;word-break:keep-all;min-height:44px}
 .nb-cast-choice button:disabled {opacity:1;color:#addde7;filter:none;background:linear-gradient(#2c4159,#1e293f);box-shadow:inset 0 1px 0 #92cfff30;cursor:default}
 .nb-cast-caption,.nb-cast-pass {color:var(--sub);font-size:12px;line-height:1.5;word-break:keep-all}
 .nb-cast-caption {text-align:center}
@@ -244,7 +281,7 @@
 @media(max-width:360px){.nb-rank-cover .nb-cast-rank{width:20%}.nb-menu-body .nb-cast-choice .nb-btn{font-size:12px}.nb-cast-mini{width:31px;height:31px}}
 .nb-cast-player {display:flex;gap:5px;position:absolute;right:9px;top:8px}
 .nb-cast-player button {
-  display:grid;place-items:center;width:36px;height:36px;padding:0;border-radius:50%;
+  display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;
   background:linear-gradient(#27364ded,#0b1529ee);color:#f1fbff;
   box-shadow:0 2px 4px #03071677,inset 0 1px 0 #f3fcff42;
   border:1px solid #cedfff52;cursor:pointer;touch-action:manipulation

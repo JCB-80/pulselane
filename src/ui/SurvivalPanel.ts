@@ -1,5 +1,7 @@
 import { icon } from './ConsoleControls';
-import { TIERS, type Payment } from '../gameplay/LeagueRules';
+import { pick } from '../i18n/i18n';
+import { noClear, place, tierName } from '../i18n/league';
+import type { Payment } from '../gameplay/LeagueRules';
 import type { ReviveQuote } from '../services/ServerRankClient';
 import { failureHint, type FailureCause } from '../gameplay/InputFeedback';
 
@@ -12,8 +14,8 @@ export interface ReviveView {
 
 export function lastChance(root:HTMLElement,start:number,done:(delta:number)=>void) {
   root.innerHTML=`<div class="nb-chance">
-    <strong>라스트 찬스</strong><span>두 원이 겹칠 때 누르세요</span>
-    <button class="nb-chance-key" aria-label="타이밍에 맞춰 부활"><i></i>지금</button>
+    <strong>${pick('라스트 찬스','Last chance','ラストチャンス')}</strong><span>${pick('두 원이 겹치면 탭','Tap when the rings meet','円が重なったらタップ')}</span>
+    <button class="nb-chance-key" aria-label="${pick('박자에 맞춰 부활','Tap to revive','タップで復活')}"><i></i>${pick('지금','Tap','今！')}</button>
   </div>`;
   const key=root.querySelector<HTMLButtonElement>('.nb-chance-key')!;
   const ring=key.querySelector('i')!;
@@ -40,13 +42,16 @@ export function lastChance(root:HTMLElement,start:number,done:(delta:number)=>vo
 }
 
 export function survivalPanel(root:HTMLElement,view:ReviveView) {
+  const unit=pick('초','s','秒');
+  const turn=view.turn>3 ? pick('부활 3회 소진','No revives left','復活回数の上限')
+    : pick(view.turn+'차 부활','Revive '+view.turn+' of 3','復活 '+view.turn+'/3');
   root.innerHTML=`<div class="nb-glass nb-card nb-life">
-    <div class="nb-life-title"><strong>${icon('heart')} 부활 선택</strong><b>5초</b></div>
+    <div class="nb-life-title"><strong>${icon('heart')} ${pick('부활 선택','Revive','復活')}</strong><b>5${unit}</b></div>
     <div class="nb-life-meter"><i></i></div>
-    <div class="nb-life-stage">곡 진행률 ${Math.round(view.progress*100)}% · ${view.turn>3?'부활 3회 소진':view.turn+'차 부활'}</div>
+    <div class="nb-life-stage">${pick('진행','Progress','進行度')} ${Math.round(view.progress*100)}% · ${turn}</div>
     <div class="nb-failure-reason" id="nb-failure-reason">${failureHint(view.failure)}</div>
     <div class="nb-life-info" aria-live="polite"></div><div class="nb-life-actions"></div>
-    <button class="nb-btn nb-sec-btn" id="nb-revive-stop">결과 보기</button>
+    <button class="nb-btn nb-sec-btn" id="nb-revive-stop">${pick('결과 보기','View results','結果を見る')}</button>
   </div>`;
   const box=root.querySelector<HTMLElement>('.nb-life')!;
   const stop=box.querySelector<HTMLButtonElement>('#nb-revive-stop')!;
@@ -66,7 +71,7 @@ export function survivalPanel(root:HTMLElement,view:ReviveView) {
   const countdown=()=>{
     if(!live() || busy) return;
     const left=Math.max(0,deadline-performance.now());
-    counter.textContent=Math.ceil(left/1000)+'초';
+    counter.textContent=Math.ceil(left/1000)+unit;
     meter.style.transform='scaleX('+left/5000+')';
     if(!left)finish();
     else requestAnimationFrame(countdown);
@@ -76,7 +81,7 @@ export function survivalPanel(root:HTMLElement,view:ReviveView) {
     const row=document.createElement('div');
     row.className='nb-life-option';
     const btn=document.createElement('button');
-    btn.className='nb-btn '+(method==='coin'?'nb-play-btn':'nb-sec-btn');
+    btn.className='nb-btn '+(method==='coin'||method==='ticket'?'nb-play-btn':'nb-sec-btn');
     btn.id='nb-revive-'+method;
     btn.disabled=!allowed;
     btn.textContent=label;
@@ -84,12 +89,12 @@ export function survivalPanel(root:HTMLElement,view:ReviveView) {
       if(busy || !live() || !allowed || performance.now()>=deadline)return;
       busy=true;
       box.querySelectorAll('button').forEach(b=>b.disabled=true);
-      info.textContent='부활 내역 확인 중…';
+      info.textContent=pick('부활 확인 중…','Checking revive…','復活を確認中…');
       const resumed=await view.accept(method,quotedCost).catch(()=>false);
       if(!live() || resumed) return;
       busy=false;
       stop.disabled=false;
-      info.textContent='부활 미확인 · 서버 잔액을 다시 확인해 주세요.';
+      info.textContent=pick('부활을 확인하지 못했어요. 잔액을 확인하세요.','Revive unconfirmed. Check your balance.','復活を確認できません。残高をご確認ください。');
       countdown();
     };
     row.append(btn);
@@ -100,27 +105,28 @@ export function survivalPanel(root:HTMLElement,view:ReviveView) {
     }
     actions.append(row);
   };
-  if(view.turn>3){info.textContent='이번 판의 부활 기회를 모두 사용했습니다.';return;}
+  if(view.turn>3){info.textContent=pick('더는 부활할 수 없어요.','No revives left this round.','この曲ではもう復活できません。');return;}
   if(!view.preview){
-    info.textContent='로컬 연주 · 시즌 코인과 순위는 그대로입니다.';
-    if(view.tickets) add('ticket','보유 부활권 사용 · '+view.tickets+'장',true);
+    info.textContent=pick('코인·순위 변동 없음','Coins and rank unchanged','コインと順位は変わりません');
+    if(view.tickets) add('ticket',pick('부활하기 ('+view.tickets+'장 보유)','Revive ('+view.tickets+' left)','復活する（残り'+view.tickets+'枚）'),true);
     return;
   }
-  info.textContent='현재 순위와 예상 잔액 확인 중…';
+  info.textContent=pick('순위와 잔액 확인 중…','Checking rank and balance…','順位と残高を確認中…');
   void view.preview.then(q=>{
     if(!live())return;
-    info.textContent=TIERS[q.tier]+' '+(q.rank?q.rank+'위':'첫 완주 전')+' · '+q.coins.toLocaleString()+' 코인 보유';
+    info.textContent=tierName(q.tier)+' '+(q.rank?place(q.rank):noClear)+' · '+q.coins.toLocaleString()+pick(' 코인',' coins','コイン');
     const notice=document.createElement('small');
-    notice.textContent='부활 후 완주 시 기록 유지 · 코인 보상은 0개';
+    notice.textContent=pick('부활 후 완주 기록은 유지, 코인 보상은 0개','Clears count. No coins after a revive.','クリア記録は残ります。復活後の報酬は0コインです。');
     info.append(document.createElement('br'),notice);
     for(const method of ['coin','ad','vip'] as const){
       const o=q.options[method];
       if(method!=='coin' && !o.allowed)continue;
-      const change=o.tier<q.tier?' · '+TIERS[o.tier]+' 강등 예상':'';
-      const hint=o.allowed?'잔액 '+o.coins.toLocaleString()+' · 예상 '+o.rank+'위'+change:'코인 부족';
-      const label=method==='vip'?'VIP 무료 부활':(method==='ad'?'광고 할인 부활':'코인 부활')+'  −'+o.cost.toLocaleString()+' 코인';
-      const saving=o.saved>0?' · '+q.discount+'% 할인 (−'+o.saved+')':'';
+      const change=o.tier<q.tier?' · '+pick(tierName(o.tier)+' 강등 예상','Drop to '+tierName(o.tier),tierName(o.tier)+'に降格'):'';
+      const hint=o.allowed?pick('잔액 ','Balance ','残高 ')+o.coins.toLocaleString()+pick(' · 예상 ',' · Est. ',' · 予想 ')+place(o.rank)+change:pick('코인 부족','Not enough coins','コイン不足');
+      const label=method==='vip'?pick('VIP 무료 부활','Free VIP revive','VIP無料復活'):
+        (method==='ad'?pick('광고 할인 부활','Watch ad','広告で割引'):pick('코인 부활','Revive','復活'))+'  −'+o.cost.toLocaleString()+pick(' 코인',' coins','コイン');
+      const saving=o.saved>0?' · '+q.discount+pick('% 할인','% off','%引き')+' (−'+o.saved+')':'';
       add(method,label,o.allowed,hint+saving,o.cost);
     }
-  }).catch(()=>{if(live())info.textContent='서버 연결 실패 · 코인을 차감하지 않았습니다.';});
+  }).catch(()=>{if(live())info.textContent=pick('연결 실패 · 코인 차감 없음','Connection lost. No coins spent.','接続失敗。コインは消費されていません。');});
 }

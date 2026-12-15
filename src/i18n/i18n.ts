@@ -57,20 +57,20 @@ const DECOR_I18N: Record<string, { en: [string, string]; ja: [string, string] }>
   prism_bloom: { en: ['Prism Bloom', 'Crystal wings open on each beat'], ja: ['プリズムブルーム', 'リズムに合わせて開く水晶の翼'] },
   golden_organ: { en: ['Golden Organ', 'Polished pipes follow each frequency band'], ja: ['黄金のオルガン', '低音と高音で光る金色のパイプ'] },
   eclipse_corona: { en: ['Eclipse Corona', 'Solar flares and rings around the eclipse'], ja: ['日食のコロナ', '赤い太陽を包む軌道と炎'] },
-  woofer_speaker: { en: ['Dual Bass Woofers', '3D thumping subwoofer towers on both sides'], ja: ['デュアル重低音ウーファー', 'ビートに合わせて振動する3Dスピーカー'] },
-  club_spotlights: { en: ['Club Moving Spotlights', 'Overhead truss sweeping volumetric beams'], ja: ['クラブ・ムービングライト', '天井トラスから揺れる立体スポット光'] },
-  side_equalizer: { en: ['LED Light Pillars', 'Tall pixel-matrix LED spectrum pillars'], ja: ['LEDライトピラー', '左右に輝くピクセルLEDイコライザー柱'] },
-  laser_grid: { en: ['Cyber Laser Scanner', 'Additive white-core stage laser beams'], ja: ['サイバーレーザー', 'ステージを貫く高輝度レーザー光線'] },
+  woofer_speaker: { en: ['Dual Bass Woofers', 'Twin woofers pulse with the bass'], ja: ['デュアル重低音ウーファー', 'ビートに合わせて振動する3Dスピーカー'] },
+  club_spotlights: { en: ['Club Moving Spotlights', 'Overhead lights cross on the beat'], ja: ['クラブ・ムービングライト', '天井トラスから揺れる立体スポット光'] },
+  side_equalizer: { en: ['LED Light Pillars', 'Side lights rise and fall with the music'], ja: ['LEDライトピラー', '左右に輝くピクセルLEDイコライザー柱'] },
+  laser_grid: { en: ['Cyber Laser Scanner', 'Lasers sweep the stage and flash on the beat'], ja: ['サイバーレーザー', 'ステージを貫く高輝度レーザー光線'] },
   spark_fountains: { en: ['Concert Pyro Sparks', 'Golden spark fountains on PERFECT hits'], ja: ['スパーク噴水', 'PERFECT時に吹き上がる黄金の火花'] },
   crowd_glowsticks: { en: ['Concert Crowd & Glowsticks', 'Cheering fans waving neon penlights'], ja: ['観客ペンライト応援', 'ビートに合わせて揺れる観客とペンライト'] },
   floating_rings: { en: ['3D Holo Orbit Rings', 'Rotating holographic rings behind stage'], ja: ['3Dホログラムリング', '地平線で回転する立体ネオンリング'] },
-  star_warp: { en: ['Hyperspace Star Warp', 'Warp starfield streaking from horizon'], ja: ['スターワープ空間', '高速で流れるハイパースペース星屑'] },
+  star_warp: { en: ['Hyperspace Star Warp', 'Stars streak out from the horizon'], ja: ['スターワープ空間', '高速で流れるハイパースペース星屑'] },
 };
 
 const NOTE_SKIN_I18N: Record<string, { en: [string, string]; ja: [string, string] }> = {
   classic_neon: { en: ['3D Frosted Acrylic', 'Glowing translucent 3D acrylic pad (Default)'], ja: ['3Dフロストアクリル', '透き通る立体発光アクリルパッド (標準)'] },
-  crystal_glass: { en: ['Diamond Prism', 'Octagonal cut crystal gem bar'], ja: ['ダイヤプリズム', '八角カットのクリスタル宝石バー'] },
-  neon_capsule: { en: ['Glow Neon Capsule', 'Glossy rounded glass tube capsule'], ja: ['ネオンカプセル', '艶やかなガラス管カプセルバー'] },
+  crystal_glass: { en: ['Diamond Prism', 'Eight polished crystal facets'], ja: ['ダイヤプリズム', '八角カットのクリスタル宝石バー'] },
+  neon_capsule: { en: ['Glow Neon Capsule', 'Rounded neon glass tubes'], ja: ['ネオンカプセル', '艶やかなガラス管カプセルバー'] },
   cyber_blade: { en: ['Cyber Plasma Blade', 'Sharp double-edged hex plasma blade'], ja: ['サイバーブレード', '鋭い六角プラズマ剣刃バー'] },
   chevron_wing: { en: ['V-Wing Chevron', 'Forward-swept supersonic V-wing bar'], ja: ['Vウィングシェブロン', '前進翼スタイルのV字ネオンバー'] },
   star_jewel: { en: ['Star Crown Jewel', 'Crown bar with glowing 4-point star'], ja: ['スタークラウン', '中央に4芒星が輝く王冠バー'] },
@@ -113,12 +113,12 @@ const TITLE_I18N: Record<string, { en: [string, string]; ja: [string, string] }>
 
 const IAP_I18N: Record<string, { en: [string, string, string?]; ja: [string, string, string?] }> = {
   nb_remove_ads_forever: {
-    en: ['🚫 Remove Banner Ads (Forever)', 'Permanently remove all banner & reward ads · +100💎', 'STARTER'],
-    ja: ['🚫 バナー広告削除 (永久)', 'バナー＆リワード広告を永久非表示・+100💎', 'おすすめ'],
+    en: ['Remove banner ads', 'Permanent removal and 100 gems'],
+    ja: ['バナー広告の削除', 'バナーを永久に非表示・100ジェム'],
   },
   nb_concert_stage_pack: {
-    en: ['🔊 Concert Stage Pack', 'Permanent Woofers + Spotlights + LED Pillars + 200💎', 'POPULAR'],
-    ja: ['🔊 コンサート演出パック', 'ウーファー＋照明＋LED柱を永久解放・+200💎', '人気'],
+    en: ['Concert stage pack', 'Woofers, spotlights, LED pillars, fireworks and 200 gems'],
+    ja: ['ライブステージパック', 'ウーファー、照明、LED柱、花火と200ジェム'],
   },
   nb_season_pass_s1: {
     en: ['🎟️ Season 1 Rhythm Pass', 'Unlock all premium rewards (Glowsticks, Taiko, Holo, +500💎)', 'SEASON'],
@@ -129,20 +129,20 @@ const IAP_I18N: Record<string, { en: [string, string, string?]; ja: [string, str
     ja: ['👑 VIPオーバードライブパス', '広告削除・ジェム2倍・シールド+3・VIP限定演出・+500💎', '最強コスパ'],
   },
   nb_gems_200: {
-    en: ['💎 Starter Pack (200💎)', 'Cosmetic gems'],
-    ja: ['💎 スターターパック (200💎)', '気軽に始められるお得バンドル'],
+    en: ['Starter pack (200💎)', 'Gems for stage decorations'],
+    ja: ['スターター (200💎)', 'ステージのカスタマイズに'],
   },
   nb_gems_750: {
-    en: ['💎 Value Gem Pack (750💎)', '+15% bonus · Popular skins & items pack', '+15%'],
-    ja: ['💎 バリュージェム (750💎)', '+15%ボーナス・スキン購入に人気', '+15%'],
+    en: ['Gem pack (750💎)', 'Choose note styles and hit sounds'],
+    ja: ['ジェムパック (750💎)', 'ノーツや効果音の交換に'],
   },
   nb_gems_2000: {
-    en: ['💎 Overdrive Gems (2,000💎)', '+30% bonus · Instant premium skins unlock', '+30%'],
-    ja: ['💎 オーバードライブジェム (2,000💎)', '+30%ボーナス・豪華演出を一気に解放', '+30%'],
+    en: ['Overdrive (2,000💎)', 'Select decorations and skins separately'],
+    ja: ['オーバードライブ (2,000💎)', '演出やスキンは別途選択'],
   },
   nb_gems_5000: {
-    en: ['💎 Mega Boss Gems (5,000💎)', '+50% max value · Unlock full concert setup', '+50%'],
-    ja: ['💎 メガボスジェム (5,000💎)', '+50%最大効率・全スキン＆アイテム完備', '+50%'],
+    en: ['Mega Boss (5,000💎)', 'Select decorations and skins separately'],
+    ja: ['メガボス (5,000💎)', '演出やスキンは別途選択'],
   },
 };
 

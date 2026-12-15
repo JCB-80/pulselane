@@ -359,16 +359,16 @@ html[data-edition] .nb-login .nb-welcome { gap:15px; padding:24px 17px; }
   .nb-lobby { padding: max(7px,env(safe-area-inset-top)) 10px max(7px,env(safe-area-inset-bottom)); }
   .nb-brand-wrap { margin-bottom:4px; }
   .nb-brand { font-size:18px; }
-  .nb-pills { grid-template-columns:.83fr 1.4fr 1.04fr 32px; gap:5px; }
-  .nb-pills button { height:28px; font-size:10.5px; gap:3px; }
+  .nb-pills { grid-template-columns:.83fr 1.4fr 1.04fr 44px; gap:5px; }
+  .nb-pills button { height:44px; font-size:11px; gap:3px; }
   .nb-ranking-key { margin:6px 0 8px; padding:5px 9px; gap:6px; }
   .nb-ranking-title strong { font-size:12px; }
   .nb-ranking-title small { font-size:9px; }
-  .nb-mode-info { font-size:10px; margin-top:4px; }
+  .nb-mode-info { font-size:11px; margin-top:4px; }
   .nb-arena-showcase { min-height:87px; padding-bottom:6px; }
-  .nb-stage-stepper { grid-template-columns:36px minmax(0,1fr) 36px; }
-  .nb-step-arrow { width:36px; height:36px; }
-  .nb-modes .nb-tab { padding:6px 0; min-height:27px; }
+  .nb-stage-stepper { grid-template-columns:44px minmax(0,1fr) 44px; }
+  .nb-step-arrow { width:44px; height:44px; }
+  .nb-modes .nb-tab { padding:6px 0; min-height:44px; }
   .nb-hero-title { font-size:18px; margin:3px auto 4px; }
   .nb-hero-index,.nb-hero-meta { font-size:10px; }
   .nb-album-card { padding:6px 8px; flex-basis:139px; }
@@ -424,7 +424,7 @@ html[data-edition] .nb-login .nb-welcome { gap:15px; padding:24px 17px; }
 .nb-brand b {
   text-shadow: 0 2px 0 #8b1e3f, 0 0 18px rgba(255, 82, 114, 0.55);
 }
-#nb-play-btn:not(.locked) {
+#nb-play-btn:not(.locked):not(:active):not(.nb-down) {
   box-shadow:
     inset 0 1.5px 0 #fff4dbe8,
     inset 0 -2px 0 #7a0c3280,

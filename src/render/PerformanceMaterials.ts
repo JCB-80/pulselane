@@ -155,7 +155,7 @@ export function concertMaterials(venue:T.Texture, lane:number) {
         float fade=smoothstep(0.,.09,y)*(1.-smoothstep(.64,1.,y));
         float flux=(.094+.096*fine+.27*bright+.62*glint+.46*ridge)*(1.+.6*through);
         vec3 light=flux*silk+vec3(.57,.99,1.)*(.14*through*bright+.24*glint+.18*ridge);
-        gl_FragColor=emitLight(light*fade*power*(.98+.21*level));
+        gl_FragColor=emitLight(light*fade*power*(.66+.16*level));
       }
     `});
   // Intersect the camera ray with a capped cylinder in unit space. Integrate
@@ -186,7 +186,7 @@ export function concertMaterials(venue:T.Texture, lane:number) {
         vec3 tint=mix(base(),secondary(),.52*h);
         float coreRadius=.065+.034*h;
         vec3 filament=lightFalloff*pulse*(tint*bell(fromAxis,.22)*.73+
-          mix(vec3(1.),base(),.38)*bell(fromAxis,coreRadius)*1.20);
+          mix(vec3(.43,.92,1.),base(),.56)*bell(fromAxis,coreRadius)*.42);
         vec3 p=entry+dir*(ds*.5);
         vec3 sum=vec3(0.);
         for(int i=0;i<6;i++){
@@ -205,7 +205,7 @@ export function concertMaterials(venue:T.Texture, lane:number) {
             color*.27*exp(-2.*d*d));
           p+=dir*ds;
         }
-        gl_FragColor=emitLight(((sum*ds*.97+filament)*(1.-veil*.51))*power);
+        gl_FragColor=emitLight(((sum*ds*.72+filament)*(1.-veil*.51))*power);
       }
     `});
   return {uniforms,body,jewel,column,fan,curtain};
