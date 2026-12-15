@@ -78,12 +78,6 @@ export function leaguePanel(root:HTMLElement, s:ServerRankSnapshot|null, track:T
         <p>${pick('1~5단계 잔액 한도','Coin caps for ST.01–05','ステージ1〜5の所持上限')} · ${caps}${coinUnit}. ${pick('6단계부터는 한도가 없습니다.','No cap from ST.06.','ステージ6からは上限なし。')}</p>
         <p>${pick('부활 비용은 기본 보상의 70% → 110% → 160%입니다. 실드와 라스트 찬스는 무료입니다.','Revives cost 70%, 110%, then 160% of the base reward. Shield and last chance are free.','復活費用は基本報酬の70%→110%→160%。シールドとラストチャンスは無料です。')}</p>
         <p>${pick('4주 차 일요일 23시에 정산합니다. 코인의 20%를 최대 20,000개까지 이월합니다. 단계와 꾸미기는 유지됩니다.','The season closes at 23:00 KST on the fourth Sunday. Keep your unlocks and 20% of your coins, up to 20,000.','4週目の日曜23時に集計。コインの20%を最大20,000枚まで繰り越します。解放済みの曲とアイテムは残ります。')}</p>
-        <p>정확도별 지급률 · ${accuracyTiers}</p>
-        <p>풀콤보는 20%, 올 퍼펙트는 50%를 추가합니다. 두 보너스는 중복되지 않습니다.</p>
-        <p>곡별 당일 완주 순서에 따라 1~5단계는 ${DAILY_STARTER.join('% → ')}%, 6~25단계는 ${DAILY_STANDARD.join('% → ')}%를 지급합니다. ${DAILY_STARTER.length+1}회부터는 기록만 남고 한국 시각 자정에 초기화됩니다.</p>
-        <p>1~5단계는 각각 잔액 ${[1,2,3,4,5].map(starterLimit).join('·')} 코인까지만 채웁니다. 6단계부터는 잔액 제한이 없습니다.</p>
-        <p>일반 부활은 기본 보상의 70% → 110% → 160%가 차감됩니다. 실드와 라스트 찬스는 부활에 포함되지 않습니다.</p>
-        <p>4주마다 마지막 일요일 23시에 정산합니다. 새 시즌에는 코인의 20%를 최대 20,000개까지 이월합니다. 단계와 꾸미기는 유지됩니다.</p>
       </div></details>
       <details name="league">${actionRow('mail',pick('주간 우편','Weekly mail','週間メール'),tickets(s.tickets))}<div class="nb-rules">
         ${s.mail.map(m=>`<p>${pick(m.week+'주차','Week '+m.week,m.week+'週目')} · ${tierName(m.tier)} · ${tickets(m.tickets)}</p>`).join('')||'<p>'+pick('매주 월요일 계급에 따라 1~6장을 받습니다.','Get 1–6 tickets every Monday based on your tier.','毎週月曜にランクに応じて1〜6枚獲得。')+'</p>'}

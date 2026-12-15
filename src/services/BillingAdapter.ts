@@ -60,7 +60,7 @@ export class BillingAdapter {
             });
             const lp = locIap(product.sku, product.title, product.desc, product.badge);
             return ok
-              ? { ok: true, transactionId: `GP_${Date.now()}`, message: pick(`${lp.title} Google Play 결제가 완료되었습니다!`, `${lp.title} purchased via Google Play!`, `${lp.title}のGoogle Play決済が完了しました！`) }
+              ? { ok: true, transactionId: `GP_${Date.now()}`, message: pick(`${lp.title} · 결제 완료`, `${lp.title} purchased`, `${lp.title}を購入しました`) }
               : { ok: false, message: pick('결제가 취소되었습니다.', 'Purchase cancelled.', '決済がキャンセルされました。') };
           }
         } catch {
@@ -82,20 +82,20 @@ export class BillingAdapter {
 
   async showRewardedAd(placement: 'FREE_GEMS' | 'REVIVE', isVip: boolean): Promise<RewardAdResult> {
     if (isVip) {
-      return { ok: true, skippedByVip: true, message: '👑 VIP 패스 혜택으로 광고 없이 즉시 지급되었습니다!' };
+      return { ok: true, skippedByVip: true, message: pick('VIP · 광고 없이 보상 지급','VIP reward granted','VIP報酬を獲得') };
     }
 
     if (window.AndroidAds?.showRewarded) {
       try {
         const ok = await window.AndroidAds.showRewarded(placement);
         return ok
-          ? { ok: true, message: '리워드 광고 시청 완료!' }
-          : { ok: false, message: '광고 시청이 완료되지 않았습니다.' };
+          ? { ok: true, message: pick('광고 시청 완료','Ad finished','広告の視聴完了') }
+          : { ok: false, message: pick('광고 시청 미완료','Ad not finished','広告の視聴未完了') };
       } catch {
-        return { ok: false, message: '광고를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.' };
+        return { ok: false, message: pick('광고를 불러오지 못했어요.','Ad unavailable.','広告を読み込めません。') };
       }
     }
 
-    return {ok:false,message:'인증된 리워드 광고가 없습니다.'};
+    return {ok:false,message:pick('지금 볼 수 있는 광고가 없어요.','No ads available.','視聴できる広告はありません。')};
   }
 }

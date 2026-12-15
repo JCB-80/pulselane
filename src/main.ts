@@ -1,6 +1,7 @@
+import { missingItem } from './i18n/shop';
 import {PerfectStreak} from './gameplay/PerfectStreak.ts';
 import {CastCues} from './gameplay/CastCues.ts';
-import { GAME_NAME, LANG, pick } from './i18n/i18n';
+import { GAME_NAME, LANG, pick, locDecor, locNoteSkin, locHitSound, locHitEffect, locBeamShape, locTitle } from './i18n/i18n';
 import { beatGuard, type BeatGuard } from './gameplay/LeagueRules';
 import type { PracticeLoop, RankedRun, Receipt } from './services/ServerRankClient';
 import type { FailureCause } from './gameplay/InputFeedback';
@@ -370,7 +371,7 @@ class NeonBounceSekaiApp {
 
   private async handleBuyIap(sku: string): Promise<string> {
     const prod = IAP_PRODUCTS.find((p) => p.sku === sku);
-    if (!prod) return pick('상품을 찾을 수 없어요.','Item not found.','商品が見つかりません。');
+    if (!prod) return missingItem;
     if ((prod.kind === 'VIP_PASS' || prod.kind === 'REMOVE_ADS') && this.storage.getSave().adFreePass) {
       return pick('이미 광고 제거 또는 VIP를 이용 중이에요.','You already have ad removal or VIP.','広告非表示またはVIPを利用中です。');
     }
@@ -385,9 +386,11 @@ class NeonBounceSekaiApp {
     } else if (prod.kind === 'REMOVE_ADS') {
       this.storage.activateRemoveAds(prod.gems);
     } else {
-      const isFirst = this.storage.markFirstGemPurchase();
-      const awarded = isFirst ? prod.gems * 2 : prod.gems;
-      this.storage.addGems(awarded);
+      const credit = this.storage.creditGemPack(prod.gems);
+      if (!credit) return pick('결제 후 젬을 저장하지 못했어요. 다시 결제하지 말고 주문 내역을 확인하세요.',
+        'Gems could not be saved. Check your order before buying again.',
+        '購入したジェムを保存できません。再購入せずに注文履歴をご確認ください。');
+      const {isFirst, awarded} = credit;
       this.sfx.playFeverStart();
       return isFirst
         ? pick('첫 구매 2배 · ','First purchase ×2 · ','初回購入2倍 · ')+'+'+awarded.toLocaleString()+pick('젬',' gems','ジェム')
@@ -399,53 +402,53 @@ class NeonBounceSekaiApp {
 
   private handleBuyOrToggleDecor(decorId: StageDecorId): string {
     const spec = STAGE_DECORS.find((d) => d.id === decorId);
-    if (!spec) return '꾸미기 요소를 찾을 수 없습니다.';
+    if (!spec) return missingItem;
     const res = this.storage.buyOrToggleDecor(decorId, spec.priceGems);
     if (res.ok) this.sfx.playFeverStart();
-    return `${spec.icon} ${spec.name}: ${res.msg}`;
+    return locDecor(spec.id,spec.name,spec.desc).name+' · '+res.msg;
   }
 
   private handleBuyOrEquipNoteSkin(skinId: NoteSkinId): string {
     const spec = NOTE_SKINS.find((s) => s.id === skinId);
-    if (!spec) return pick('상품을 찾을 수 없어요.','Item not found.','商品が見つかりません。');
+    if (!spec) return missingItem;
     const res = this.storage.buyOrEquipNoteSkin(skinId, spec.priceGems);
     if (res.ok) this.sfx.playFeverStart();
-    return `${spec.icon} ${spec.name}: ${res.msg}`;
+    return locNoteSkin(spec.id,spec.name,spec.desc).name+' · '+res.msg;
   }
 
   private handleBuyOrEquipHitSound(soundId: HitSoundPackId): string {
     const spec = HIT_SOUND_PACKS.find((s) => s.id === soundId);
-    if (!spec) return pick('상품을 찾을 수 없어요.','Item not found.','商品が見つかりません。');
+    if (!spec) return missingItem;
     const res = this.storage.buyOrEquipHitSound(soundId, spec.priceGems);
     if (res.ok) {
       this.sfx.setSoundPack(soundId);
       this.sfx.playLanding('PERFECT', 5, false, 2);
     }
-    return `${spec.icon} ${spec.name}: ${res.msg}`;
+    return locHitSound(spec.id,spec.name,spec.desc).name+' · '+res.msg;
   }
 
   private handleBuyOrEquipHitEffect(effectId: HitEffectId): string {
     const spec = HIT_EFFECT_CATALOG.find((e) => e.id === effectId);
-    if (!spec) return '히트 이펙트를 찾을 수 없습니다.';
+    if (!spec) return missingItem;
     const res = this.storage.buyOrEquipHitEffect(effectId, spec.priceGems);
     if (res.ok) this.hud.renderLobby();
-    return `${spec.icon} ${spec.name}: ${res.msg}`;
+    return locHitEffect(spec.id,spec.name,spec.desc).name+' · '+res.msg;
   }
 
   private handleBuyOrEquipBeamShape(beamId: BeamShapeId): string {
     const spec = BEAM_SHAPE_CATALOG.find((b) => b.id === beamId);
-    if (!spec) return pick('상품을 찾을 수 없어요.','Item not found.','商品が見つかりません。');
+    if (!spec) return missingItem;
     const res = this.storage.buyOrEquipBeamShape(beamId, spec.priceGems);
     if (res.ok) this.hud.renderLobby();
-    return `${spec.icon} ${spec.name}: ${res.msg}`;
+    return locBeamShape(spec.id,spec.name,spec.desc).name+' · '+res.msg;
   }
 
   private handleBuyOrEquipTitle(titleId: ProfileTitleId): string {
     const spec = PROFILE_TITLE_CATALOG.find((t) => t.id === titleId);
-    if (!spec) return '칭호를 찾을 수 없습니다.';
+    if (!spec) return missingItem;
     const res = this.storage.buyOrEquipTitle(titleId, spec.priceGems);
     if (res.ok) this.hud.renderLobby();
-    return `${spec.label}: ${res.msg}`;
+    return locTitle(spec.id,spec.label,spec.desc).name+' · '+res.msg;
   }
 
   private handleClaimSeasonTier(level: number, isPrem: boolean): string {

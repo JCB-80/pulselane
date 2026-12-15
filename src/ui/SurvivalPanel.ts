@@ -108,7 +108,8 @@ export function survivalPanel(root:HTMLElement,view:ReviveView) {
   if(view.turn>3){info.textContent=pick('더는 부활할 수 없어요.','No revives left this round.','この曲ではもう復活できません。');return;}
   if(!view.preview){
     info.textContent=pick('코인·순위 변동 없음','Coins and rank unchanged','コインと順位は変わりません');
-    if(view.tickets) add('ticket',pick('부활하기 ('+view.tickets+'장 보유)','Revive ('+view.tickets+' left)','復活する（残り'+view.tickets+'枚）'),true);
+    if(view.tickets) add('ticket',pick('부활하기 ('+view.tickets+'장 보유)','Revive ('+view.tickets+(view.tickets===1?' ticket':' tickets')+')','復活する（残り'+view.tickets+'枚）'),true);
+    else info.textContent=pick('부활권 없음','No revive tickets','復活チケットなし')+' · '+info.textContent;
     return;
   }
   info.textContent=pick('순위와 잔액 확인 중…','Checking rank and balance…','順位と残高を確認中…');

@@ -445,7 +445,7 @@ export class MobileHudOverlay {
       if (u.ghostDelta !== null) {
         this.ghostPillEl.classList.remove('nb-hidden');
         this.ghostPillEl.textContent =
-          pick('최고 기록 대비 ','vs. best ','自己ベスト差 ')+(u.ghostDelta>0?'+':'')+u.ghostDelta;
+          pick('목표 대비 ','Pace ','目標差 ')+(u.ghostDelta>0?'+':'')+u.ghostDelta;
       } else {
         this.ghostPillEl.classList.add('nb-hidden');
       }
@@ -579,7 +579,7 @@ export class MobileHudOverlay {
       {
         id: 'GHOST_RACE',
         label: pick('고스트', 'Ghost', 'ゴースト'),
-        desc: pick('내 최고 기록과 대결', 'Race against your personal best', '自己ベストに挑戦'),
+        desc: pick('개인 기록을 기준으로 페이스 비교 · 최소 12,000점', 'Compare your pace with your best or 12,000 points', '自己ベストとペース比較 · 最低12,000点'),
       },
       {
         id: 'OVERDRIVE_ENDLESS',
@@ -962,6 +962,7 @@ export class MobileHudOverlay {
     };
     const ballSkinsHtml = `
       <div class="nb-studio-sub">${pick('무대 강조색', 'Stage accent', 'ステージカラー')}</div>
+      <p class="nb-accent-note">${pick('이 색은 무대 조명이나 홀로그램 링을 켜야 보여요.','Turn on the spotlights or hologram rings to see this color.','この色は照明かホログラムリングをオンにすると見えます。')}</p>
       <div class="nb-skin-grid">
         ${BALL_SKINS.map((sk) => {
           const owned = save.unlockedSkins.includes(sk.id);
@@ -1165,7 +1166,7 @@ export class MobileHudOverlay {
     });
     this.modalEl.querySelectorAll<HTMLButtonElement>('[data-skin]').forEach(btn => {
       const item=BALL_SKINS.find(x=>x.id===btn.dataset.skin)!;
-      const name=btn.querySelector('div:nth-child(2)')?.textContent ?? item.name;
+      const name=pick(item.name,accentNames[item.id][0],accentNames[item.id][1]);
       offer(btn,name,item.priceGems,save.unlockedSkins.includes(item.id),()=> {
         if(!this.cb.onEquipOrBuySkin(item.id,item.priceGems)) return saveFailed;
         this.renderLobby();

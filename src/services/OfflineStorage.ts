@@ -286,11 +286,14 @@ export class OfflineStorage {
     this.persist();
   }
 
-  markFirstGemPurchase(): boolean {
-    if (this.data.firstGemPurchaseDone) return false;
-    this.data.firstGemPurchaseDone = true;
-    this.persist();
-    return true;
+  creditGemPack(amount:number):{isFirst:boolean; awarded:number}|null {
+    const isFirst = !this.data.firstGemPurchaseDone;
+    const awarded = isFirst ? amount*2 : amount;
+    if (!Number.isSafeInteger(awarded) || awarded <= 0) return null;
+    const next = {...this.data, gems:this.data.gems+awarded, firstGemPurchaseDone:true};
+    if (!this.persist(next)) return null;
+    Object.assign(this.data, next);
+    return {isFirst, awarded};
   }
 
   addSeasonXp(xp: number): number {

@@ -113,11 +113,11 @@
 .nb-pass-tier .nb-buy-pill:has(small) {flex-direction:column;gap:2px}
 .nb-pass-tier .nb-buy-pill small {display:block;font-size:11px}
 .nb-pass-tier .nb-buy-pill small .nb-icon {height:12px;width:12px}
+.nb-accent-note {margin:0;font-size:12px;line-height:1.5;color:var(--sub);word-break:keep-all}
 .nb-shop-confirm {grid-column:1/-1;display:flex;align-items:center;gap:8px;justify-content:space-between}
-.nb-shop-confirm span {font-size:12px;word-break:keep-all;color:var(--ink)}
+.nb-shop-confirm span {min-width:0;overflow-wrap:break-word;font-size:12px;word-break:keep-all;color:var(--ink)}
 .nb-shop-confirm .nb-btn {padding:8px 12px;min-height:44px;flex:none}
 .nb-shop-confirm .nb-btn[data-accept] {background:#1d4ed8;color:white}
-.nb-shop-confirm .nb-btn:disabled {cursor:default}
 .nb-pass .nb-league-brief {font-size:12px;color:var(--sub)}
 .nb-store .nb-stage-tag {font-size:10px;line-height:1.4;}
 .nb-cal-keys {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -133,7 +133,7 @@
 .nb-profile-id small {color:var(--sub);display:block;margin-top:3px}
 .nb-profile label {font-size:13px;font-weight:700}
 .nb-name-row {margin:-8px 0 5px}
-.nb-name-row #nb-nick-save {padding-inline:18px;flex:none;min-height:40px}
+.nb-name-row #nb-nick-save {padding-inline:18px;flex:none;min-height:44px}
 @media (max-height:660px),(max-width:350px) {
   .nb-modal-bg .nb-card.nb-panel {--pad:11px;}
   .nb-menu-head {padding-block:9px 11px;gap:6px}

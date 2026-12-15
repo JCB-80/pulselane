@@ -1,6 +1,7 @@
 import type { SeasonPassTier } from '../config/gameConfig.ts';
 import { pick } from './i18n.ts';
 
+export const missingItem = pick('상품을 찾을 수 없어요.', 'Item not found.', '商品が見つかりません。');
 export const priceChanged = pick('상품과 가격을 다시 확인하세요.', 'Check the item and price.', '商品と価格をご確認ください。');
 export const saveFailed = pick('저장 실패 · 잔액과 보유품은 그대로예요.', 'Save failed. Balance and items unchanged.', '保存できません。残高とアイテムは変わりません。');
 export const equipped = (owned: boolean) => owned
