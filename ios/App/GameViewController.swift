@@ -74,6 +74,11 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
             // Keep test progress in memory. The league message handler is never installed here.
             config.websiteDataStore = .nonPersistent()
             home = URL(string: "madhand://app/index.html?lang=en&autoplay=1")!
+            if let url = Bundle.main.url(forResource: "login-fixture", withExtension: "js", subdirectory: "Web"),
+               let script = try? String(contentsOf: url, encoding: .utf8) {
+                config.userContentController.addUserScript(WKUserScript(
+                    source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            }
             if ProcessInfo.processInfo.environment["MADHAND_DUO_CHECK"] == "1",
                let url = Bundle.main.url(forResource: "duo-probe", withExtension: "js", subdirectory: "Web"),
                let script = try? String(contentsOf: url, encoding: .utf8) {
@@ -97,6 +102,10 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
             return
         }
         #endif
+        if let region = Locale.current.regionCode, region.range(of: "^[A-Z]{2}$", options: .regularExpression) != nil {
+            config.userContentController.addUserScript(WKUserScript(
+                source: "window.madhandRegion = '\(region)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         config.userContentController.add(LeagueBridge(), name: "madhandLeague")
     }
 
@@ -162,7 +171,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
         guard navigation === currentLoad else { return }
         if !sceneActive { pauseScene() }
         // A missing play script can still give the HTML navigation a successful status.
-        webView.evaluateJavaScript("Boolean(document.querySelector('#nb-play-btn'))") { [weak self] result, _ in
+        webView.evaluateJavaScript("Boolean(document.querySelector('#nb-play-btn,.nb-login .nb-welcome'))") { [weak self] result, _ in
             guard let self = self, navigation === self.currentLoad else { return }
             self.retry.isHidden = (result as? Bool) == true
         }

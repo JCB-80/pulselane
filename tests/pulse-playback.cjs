@@ -85,8 +85,8 @@ async function main() {
         await page.screenshot({ path: path.join(output, filename), animations: 'disabled' });
         result.screenshots.push(filename);
       };
+      await require('./identity-fixture.cjs').useTestAccount(page);
       await page.goto(origin, { waitUntil: 'domcontentloaded' });
-      if (await page.locator('#nb-login-guest').isVisible()) await page.locator('#nb-login-guest').click();
       await page.locator('#nb-play-btn').waitFor({ state: 'visible', timeout: 30000 });
       result.feedbackRules = await page.evaluate(async () => {
         const { explainRejectedPress, judgeFeedback } = await import('/src/gameplay/InputFeedback.ts');
@@ -235,8 +235,8 @@ async function main() {
         if (!local.startsWith(builtRoot + path.sep) || !fs.existsSync(local) || !fs.statSync(local).isFile()) return route.abort();
         return route.fulfill({ path: local });
       });
+      await require('./identity-fixture.cjs').useTestAccount(page);
       await page.goto('https://appassets.androidplatform.net/index.html', { waitUntil: 'domcontentloaded' });
-      if (await page.locator('#nb-login-guest').isVisible()) await page.locator('#nb-login-guest').click();
       await page.locator('#nb-play-btn').waitFor({ state: 'visible', timeout: 30000 });
       await page.screenshot({ path: path.join(output, 'built-s22-lobby.png') });
       await page.locator('#nb-play-btn').click();

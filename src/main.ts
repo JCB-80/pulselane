@@ -80,8 +80,9 @@ class NeonBounceSekaiApp {
   private readonly fsm = new StateMachine(this.bus);
   private readonly storage = new OfflineStorage();
   private readonly billing = new BillingAdapter();
-  private readonly serverRank = new ServerRankClient();
   private readonly auth = new SocialAuthAdapter();
+  private readonly serverRank = new ServerRankClient(this.auth);
+  private readonly pendingRestores=new Set<string>();
   private readonly clock: AudioMasterClock;
   private readonly sfx: SfxSynthesizer;
   private readonly generator = new FftBeatGenerator();
@@ -149,6 +150,13 @@ class NeonBounceSekaiApp {
 
     this.hud = new MobileHudOverlay(hudRoot, this.bus, this.storage, this.auth, this.serverRank, {
       onPressControl: (strong) => this.sfx.playControl(strong),
+      onSignedIn: () => {
+        const current=this.storage.getSave();
+        this.clock.setSyncOffset(current.syncOffsetSec);
+        this.sfx.setSoundPack(current.equippedHitSound);
+        for(const sku of this.pendingRestores) this.restoreProduct(sku);
+        this.pendingRestores.clear();
+      },
       onStartPlay: (trackId, mode) => void this.startBuiltinRun(trackId, mode),
       onCustomAudioSelected: () => {},
       onEquipOrBuySkin: (skinId, price) => this.storage.unlockOrEquipSkin(skinId, price),
@@ -226,29 +234,33 @@ class NeonBounceSekaiApp {
   private bindBillingRestore(): void {
     window.addEventListener('pulse-billing-restore', ((ev: CustomEvent<{ sku: string; ok: boolean }>) => {
       if (!ev.detail?.ok || !ev.detail.sku) return;
-      const sku = ev.detail.sku;
-      const save = this.storage.getSave();
-      let changed = false;
-      if (sku === 'nb_remove_ads_forever' && !save.adFreePass) {
-        this.storage.activateRemoveAds(0);
-        changed = true;
-      } else if (sku === 'nb_vip_pass_forever' && !save.adFreePass) {
-        this.storage.activateVipPass(0);
-        changed = true;
-      } else if (sku === 'nb_concert_stage_pack' && !save.unlockedDecors.includes('woofer_speaker')) {
-        this.storage.activateConcertPack(0);
-        changed = true;
-      } else if (sku === 'nb_season_pass_s1' && !save.seasonPassPremium) {
-        this.storage.activateSeasonPass(0);
-        changed = true;
-      }
-      if (changed) this.hud.renderLobby(false);
+      if(this.auth.hasCompletedLogin()) this.restoreProduct(ev.detail.sku);
+      else this.pendingRestores.add(ev.detail.sku);
     }) as EventListener);
+  }
+
+  private restoreProduct(sku:string): void {
+    const save = this.storage.getSave();
+    let changed = false;
+    if (sku === 'nb_remove_ads_forever' && !save.adFreePass) {
+      this.storage.activateRemoveAds(0);
+      changed = true;
+    } else if (sku === 'nb_vip_pass_forever' && !save.adFreePass) {
+      this.storage.activateVipPass(0);
+      changed = true;
+    } else if (sku === 'nb_concert_stage_pack' && !save.unlockedDecors.includes('woofer_speaker')) {
+      this.storage.activateConcertPack(0);
+      changed = true;
+    } else if (sku === 'nb_season_pass_s1' && !save.seasonPassPremium) {
+      this.storage.activateSeasonPass(0);
+      changed = true;
+    }
+    if (changed) this.hud.renderLobby(false);
   }
 
   private async startBuiltinRun(trackId: string, mode: GameModeId, practice?:PracticeLoop): Promise<void> {
     const device = window.madhandDevice;
-    if (this.preparing || this.fsm.isPlaying()) return;
+    if (this.preparing || this.fsm.isPlaying() || !this.auth.hasCompletedLogin()) return;
     if (device && !this.clock.getContext()) {
       device.loadFailed('unsupported');
       return;
@@ -262,6 +274,11 @@ class NeonBounceSekaiApp {
     this.preparing = true;
     try {
       setLoading(true);
+      if (!await this.auth.verifyPlay()) {
+        this.returnToLobby();
+        this.hud.requireLogin();
+        return;
+      }
       if (device && this.activeStage && this.activeStage.track.id !== trackId) {
         // Release both references before decoding a different stereo recording.
         this.activeStage = null;
@@ -317,6 +334,7 @@ class NeonBounceSekaiApp {
     const ranked=loaded.measured && !this.autoPlayDemo && !practice ?
       await this.serverRank.begin(loaded.track,mode,notes.length,this.auth.getProfile().userId) : null;
     if(request!==this.loadGeneration)return;
+    if (!this.auth.hasCompletedLogin()) return;
     this.ranked=ranked;
     this.practice=practice;
     const playable=practice?notes.filter(n=>n.timeSec>=practice.start*loaded.track.speedMult &&
@@ -325,6 +343,7 @@ class NeonBounceSekaiApp {
   }
 
   private beginStage(stage: ActiveSekaiStage, mode: GameModeId): void {
+    if(!this.auth.hasCompletedLogin()) return;
     this.loadGeneration++;
     this.stopCalibrate();
     this.activeStage = stage;

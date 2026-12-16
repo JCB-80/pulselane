@@ -75,6 +75,15 @@ function todayKey(): string {
 
 export class OfflineStorage {
   private data: PlayerSaveData;
+  private saveKey=STORAGE_KEY;
+
+  bindPlayer(id:string) {
+    if(!id) throw new Error('unauthorized');
+    const key='madhand.save.owner';
+    if(!localStorage.getItem(key)) localStorage.setItem(key,id);
+    this.saveKey=localStorage.getItem(key)===id?STORAGE_KEY:STORAGE_KEY+':'+id;
+    this.data=this.load();
+  }
 
   constructor() {
     this.data = this.load();
@@ -82,7 +91,7 @@ export class OfflineStorage {
 
   private load(): PlayerSaveData {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(this.saveKey);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PlayerSaveData>;
         const unlockedRailEqs = RAIL_EQS.filter(s => s.priceGems === 0 ||
@@ -185,7 +194,7 @@ export class OfflineStorage {
 
   private persist(snapshot = this.data): boolean {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      localStorage.setItem(this.saveKey, JSON.stringify(snapshot));
       return true;
     } catch {
       return false;

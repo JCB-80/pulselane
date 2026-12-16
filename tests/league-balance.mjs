@@ -1,3 +1,4 @@
+import {legacyPlayer} from './identity-fixture.cjs';
 import assert from 'node:assert/strict';
 import {League} from '../server/league.mjs';
 import {songs} from '../server/score-check.mjs';
@@ -5,8 +6,8 @@ import {DAY,EPOCH} from '../src/gameplay/LeagueRules.ts';
 
 let now=EPOCH+30000;
 const db=new League(':memory:');
-const player=db.handle('',{action:'join',name:'Balance'},now);
-const bystander=db.handle('',{action:'join',name:'No clears'},now);
+const player=legacyPlayer(db,'Balance',now);
+const bystander=legacyPlayer(db,'No clears',now);
 const send=body=>db.handle(player.token,body,now);
 const status=()=>send({action:'status'});
 const pay=(name,amount,owner=player)=>db.grantVerified(owner.id,name,'nb_gems_2000',0,now,amount);
@@ -90,7 +91,7 @@ try {
 function campaign(reviveEvery) {
   const game=new League(':memory:');
   let time=EPOCH+60000;
-  const account=game.handle('',{action:'join',name:'Tour'},time);
+  const account=legacyPlayer(game,'Tour',time);
   const post=body=>game.handle(account.token,body,time);
   let fees=0,earned=0;
   try {

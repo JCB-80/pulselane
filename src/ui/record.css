@@ -47,5 +47,5 @@
   outline:2px solid #a9fff4;outline-offset:-3px;
 }
 @media(prefers-reduced-motion: reduce){
-  #hud-root .mh-profiles button.nb-btn.nb-down {transform:none; transition:none}
+  #hud-root .mh-logins button.nb-btn.nb-down {transform:none; transition:none}
 }

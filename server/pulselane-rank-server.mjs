@@ -2,10 +2,12 @@ import { createServer } from 'node:http';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync } from 'node:fs';
+import { Accounts } from './accounts.mjs';
 import { League } from './league.mjs';
 
 const file = fileURLToPath(import.meta.url);
-export function leagueServer(league) {
+export function leagueServer(league,options) {
+  const accounts=new Accounts(league,options);
   const counts=new Map();
   const server=createServer(async(req,res)=>{
     const send=(status,data)=>{
@@ -23,6 +25,7 @@ export function leagueServer(league) {
     if ((req.url==='/health' || req.url==='/api/league/health') && req.method==='GET')
       return send(200,{ok:true,service:'pulselane-league'});
     if (req.url?.split('?')[0]==='/api/leaderboard') return send(410,{error:'retired'});
+    if (req.url?.startsWith('/api/league/auth/')) return accounts.oauth.browser(req,res);
     if (req.url!=='/api/league') return send(404,{error:'not_found'});
     if (req.method!=='POST' || req.headers['content-type']?.split(';')[0]!=='application/json')
       return send(400,{error:'json_post_only'});
@@ -41,9 +44,9 @@ export function leagueServer(league) {
       let body;
       try { body=JSON.parse(Buffer.concat(chunks).toString('utf8')); }
       catch { return send(400,{error:'invalid_json'}); }
-      if(body?.action==='join' && ++bucket.joins>30) return send(429,{error:'rate_limit'});
+      if(body?.action==='auth.begin' && ++bucket.joins>30) return send(429,{error:'rate_limit'});
       const token=/^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization||'')?.[1];
-      send(200,{ok:true,...league.handle(token,body)});
+      send(200,{ok:true,...accounts.handle(token,body)});
     } catch(err) {
       if(!err.clientError) console.error('[league]',err.code||'storage_failure');
       send(err.clientError?(err.code==='unauthorized'?401:409):503,

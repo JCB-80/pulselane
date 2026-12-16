@@ -50,9 +50,9 @@ async function main() {
       delete headers['content-length'];
       await route.fulfill({ response, headers, body: body.replace(needle, 'window.__neonQaApp = new NeonBounceSekaiApp();') });
     });
+    await require('./identity-fixture.cjs').useTestAccount(page,league);
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
     await page.locator('#nb-play-btn').waitFor({ state: 'visible', timeout: 30000 });
-    if (await page.locator('#nb-login-guest').isVisible()) await page.locator('#nb-login-guest').click();
     if(league)await page.locator('[data-server-online]').waitFor({timeout:10000});
     await page.locator('#nb-play-btn').click();
     await page.locator('.nb-ingame:not(.nb-hidden)').waitFor({ state: 'visible', timeout: 60000 });

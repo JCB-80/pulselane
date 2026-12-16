@@ -13,13 +13,13 @@ final class MADHANDUITests: XCTestCase {
     @MainActor private func capture(_ name: String) {
         var frame = XCUIScreen.main.screenshot()
         // WebKit may expose controls before the first layer is composited.
-        if name.hasSuffix("-guest") {
+        if name.hasSuffix("-login") {
             for _ in 0..<12 {
                 if hasContent(frame) { break }
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
                 frame = XCUIScreen.main.screenshot()
             }
-            XCTAssertTrue(hasContent(frame), "Blank guest screen after WebKit launch")
+            XCTAssertTrue(hasContent(frame), "Blank login screen after WebKit launch")
         }
         let image = XCTAttachment(screenshot: frame)
         image.name = name
@@ -70,10 +70,16 @@ final class MADHANDUITests: XCTestCase {
         if isDuo { app.launchEnvironment["MADHAND_DUO_CHECK"] = "1" }
         app.launch()
         if !isDuo { XCUIDevice.shared.orientation = .portrait }
-        let guest = button("Continue as Guest")
-        checkControl(guest)
-        capture("\(mode)-guest")
-        guest.tap()
+        let login = button("Sign in with Apple")
+        checkControl(login)
+        capture("\(mode)-login")
+        login.tap()
+        let field = app.webViews.firstMatch.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertFalse(button("Start playing").isEnabled)
+        capture("\(mode)-nickname")
+        field.tap()
+        field.typeText("Rhythm\n")
         XCTAssertTrue(button("ST.01 PLAY").isHittable)
     }
 
@@ -164,7 +170,7 @@ final class MADHANDUITests: XCTestCase {
         capture("stage-\(stage)-result")
     }
 
-    @MainActor func testGuestMenusAndFirstRecording() {
+    @MainActor func testNicknameMenusAndFirstRecording() {
         enter("tour")
         capture("tour-lobby")
         play("01", bpm: 72)

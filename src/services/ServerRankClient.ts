@@ -19,13 +19,15 @@ export interface Receipt extends Standing {
 export interface PracticeLoop { start:number; end:number; rate:number }
 type Body = Record<string,unknown>;
 
-async function post<T>(body:Body, token?:string):Promise<T> {
+export const webEndpoint=()=>location.hostname==='programs.hamankorea.me'?'/pulselane/api/league':'/api/league';
+
+export async function post<T>(body:Body, token?:string):Promise<T> {
   if (window.madhandDevice?.league) return window.madhandDevice.league<T>(body,token);
   const abort=new AbortController();
   const timeout=window.setTimeout(()=>abort.abort(),2400);
   try {
     const url=location.hostname==='appassets.androidplatform.net'
-      ?'https://programs.hamankorea.me/pulselane/api/league':'/api/league';
+      ?'https://programs.hamankorea.me/pulselane/api/league':webEndpoint();
     const response=await fetch(url,{method:'POST',cache:'no-store',signal:abort.signal,
       headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
     const result=await response.json();
@@ -57,15 +59,28 @@ export class RankedRun {
   }
 }
 
+type SessionSource={sessionFor(id:string):string|undefined};
+
 export class ServerRankClient {
   private snapshot:ServerRankSnapshot|null=null;
   private identity='';
   private token='';
   private pending?:Promise<ServerRankSnapshot|null>;
   private generation=0;
+  private readonly auth:SessionSource;
+  constructor(auth:SessionSource) {this.auth=auth;}
+  reset() {
+    this.generation++;
+    this.identity='';
+    this.token='';
+    this.snapshot=null;
+    this.pending=undefined;
+  }
   getCached() { return this.snapshot; }
 
-  async fetchRank(_track:string, userId:string, nickname:string) {
+  async fetchRank(_track:string, userId:string, _nickname:string) {
+    const token=this.auth.sessionFor(userId);
+    if(!token) return null;
     if(location.protocol==='file:' || document.documentElement.dataset.edition ||
        new URLSearchParams(location.search).get('autoplay')==='1') return null;
     if (this.identity===userId && this.pending) return this.pending;
@@ -73,15 +88,8 @@ export class ServerRankClient {
     const generation=++this.generation;
     this.pending=(async()=>{
       try {
-        const key='pulse.league.1.'+userId;
-        let token=localStorage.getItem(key);
-        if(!token) {
-          const joined=await post<{token:string}>({action:'join',name:nickname});
-          if(!/^[a-f0-9]{64}$/.test(joined.token)) return null;
-          token=joined.token;
-          localStorage.setItem(key,token);
-        }
-        const status=await post<ServerRankSnapshot>({action:'status',name:nickname},token);
+        const status=await post<ServerRankSnapshot>({action:'status'},token);
+        if (status.id!==userId || token!==this.auth.sessionFor(userId)) return null;
         if (generation!==this.generation) return null;
         this.token=token;
         this.snapshot=status;
@@ -96,7 +104,7 @@ export class ServerRankClient {
   }
   async begin(track:TrackSpec,mode:GameModeId,notes:number,userId:string) {
     if (this.pending) await this.pending;
-    if (userId!==this.identity || !this.snapshot || this.snapshot.locked ||
+    if (this.token!==this.auth.sessionFor(userId) || userId!==this.identity || !this.snapshot || this.snapshot.locked ||
       this.snapshot.highest+1<track.stageNo || !['STAGE_TOUR','HARDCORE'].includes(mode)) return null;
     const token=this.token;
     try {

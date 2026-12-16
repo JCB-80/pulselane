@@ -23,7 +23,7 @@ function request<T>(payload:Record<string,unknown>,token?:string):Promise<T> {
     const timer = window.setTimeout(() => {
       finish();
       reject(new Error('League unavailable'));
-    }, 2600);
+    }, payload.action==='auth.browser'?300000:2600);
     pending.set(id, reply => {
       finish();
       try {

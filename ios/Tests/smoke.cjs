@@ -66,7 +66,6 @@ async function run(engine,origin,legacy,gpu=false){
           return id==='webgl2'?null:original.call(this,id,...args);
         };
       } else {
-        localStorage.setItem('neon_bounce_profile_v1',JSON.stringify({userId:'TEMP',nickname:'연주자',provider:'GUEST',loggedIn:true}));
         localStorage.setItem('neon_bounce_overdrive_save_v1',JSON.stringify({
           clearedStages:Array.from({length:24},(_,i)=>i+1),
           equippedPerformancePack:'lumina_veil',unlockedPerformancePacks:['lumina_veil'],
@@ -88,14 +87,17 @@ async function run(engine,origin,legacy,gpu=false){
       await shot(label);
       const clipped=await page.evaluate(()=>{
         const r=document.querySelector('#stage-frame').getBoundingClientRect();
-        return [...document.querySelectorAll('#nb-play-btn,#nb-exit-btn,#nb-shop-btn,#nb-rank-btn,#nb-auth-btn,#nb-login-guest')].filter(b=>{
+        return [...document.querySelectorAll('#nb-play-btn,#nb-exit-btn,#nb-shop-btn,#nb-rank-btn,#nb-auth-btn,[data-auth=APPLE]')].filter(b=>{
           const f=b.getBoundingClientRect();
           return f.width&&(f.left<r.left-1||f.right>r.right+1||f.top<r.top-1||f.bottom>r.bottom+1||b.scrollWidth>b.clientWidth+3);
         }).map(b=>b.id);
       });
       if(clipped.length)errors.push(label+' clipped buttons '+clipped.join(','));
     };
+    await page.addInitScript({path:path.join(__dirname,'login-fixture.js')});
     await page.goto(origin+'/index.html?lang=ko&autoplay=1',{waitUntil:'load'});
+    if(legacy) await shape(375,667,'welcome');
+    await signIn(page);
     assert.equal(await page.title(),'미친손');
     const audio=await page.evaluate(()=>!!(window.AudioContext||window.webkitAudioContext));
     if(gpu) {
@@ -115,12 +117,9 @@ async function run(engine,origin,legacy,gpu=false){
       return;
     }
     if(legacy) {
-      await page.locator('#nb-login-guest').waitFor();
-      await shape(375,667,'welcome');
-      await click('#nb-login-guest');
       await page.reload();
       await page.locator('#nb-play-btn').waitFor();
-      assert.equal(await page.locator('#nb-login-guest').isVisible(),false);
+      assert.equal(await page.locator('[data-auth=APPLE]').isVisible(),false);
       await shape(320,568,'small');
       await shape(375,667,'lobby');
       await click('#nb-rank-btn');
@@ -218,9 +217,10 @@ async function offlineTouch(origin,resize=false){
         return start.apply(this,args);
       };
     },resize);
+    await page.addInitScript({path:path.join(__dirname,'login-fixture.js')});
     await page.goto(origin+'/index.html?lang=ko');
     const tap=sel=>page.locator(sel).tap();
-    await tap('#nb-login-guest');
+    await signIn(page);
     await tap('#nb-shop-btn');
     assert.equal(await page.locator('[data-buy-iap]').count(),0);
     await tap('#mh-open-studio');
@@ -265,7 +265,7 @@ async function offlineTouch(origin,resize=false){
     await page.locator('#nb-play-btn').waitFor();
     assert.equal(attempts,2);
     assert.deepEqual(errors,[]);
-    console.log('Offline guest, shop, audio retry,',played.length,'browser touches without autoplay and exit passed');
+    console.log('Isolated sign-in, shop, audio retry,',played.length,'browser touches without autoplay and exit passed');
   } catch(error) {
     if(page)await page.screenshot({path:path.join(shots,'touch-error.png'),timeout:4000}).catch(()=>{});
     throw error;
@@ -294,8 +294,9 @@ async function viewportPlayback(origin, stage){
         unlockedHitEffects:['stellar_wings'],equippedHitEffect:'stellar_wings'
       }));
       ${probe}`});
+    await page.addInitScript({path:path.join(__dirname,'login-fixture.js')});
     await page.goto(origin+'/index.html?lang=ko&autoplay=1');
-    await page.locator('#nb-login-guest').tap();
+    await signIn(page);
     if(stage===25)await page.locator('[data-mode="HARDCORE"]').tap();
     assert.match(await page.locator('#nb-play-btn').innerText(),stage===25?/ST\.25/:/ST\.01/);
     await page.locator('#nb-play-btn').tap();
@@ -353,3 +354,13 @@ async function main(){
   }finally{server.close()}
 }
 main().catch(e=>{console.log(e.message);process.exitCode=1});
+
+async function signIn(page) {
+  await page.locator('[data-auth=APPLE]').tap();
+  await page.locator('#nb-nick-input').waitFor();
+  assert.equal(await page.locator('#nb-play-btn').count(),0);
+  assert.equal(await page.locator('#nb-nick-save').isEnabled(),false);
+  await page.locator('#nb-nick-input').fill('연주자');
+  await page.locator('#nb-nick-save').tap();
+  await page.locator('#nb-play-btn').waitFor();
+}

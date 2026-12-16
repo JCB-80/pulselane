@@ -1,32 +1,79 @@
-// An Android chooser may return after the profile sheet was closed.
-const assert = require('node:assert/strict');
-const {SocialAuthAdapter} = require('../src/services/SocialAuthAdapter.ts');
-
-async function run() {
-  let saved;
-  global.localStorage = {getItem:()=>saved,setItem:(_,v)=>{saved=v;}};
-  const events = new EventTarget();
-  global.window = Object.assign(events, {AndroidAuth:{signIn:()=>true},setTimeout,clearTimeout});
-  const reply = provider => events.dispatchEvent(new CustomEvent('pulse-auth-result',{
-    detail:{ok:true,provider,nickname:'Player',userId:'local-test-id'}
-  }));
-
-  const auth = new SocialAuthAdapter();
-  const guest = auth.continueAsGuest();
-  const before = saved;
-  let current = true;
-  const stale = auth.signInWithProvider('GOOGLE',()=>current);
-  current = false;
-  reply('GOOGLE');
-  assert.equal(await stale,null);
-  assert.equal(saved,before);
-  assert.deepEqual(new SocialAuthAdapter().getProfile(),guest);
-
-  const active = auth.signInWithProvider('KAKAO',()=>true);
-  reply('GOOGLE');
-  reply('KAKAO');
-  assert.equal((await active).provider,'KAKAO');
-  assert.equal(new SocialAuthAdapter().getProfile().provider,'KAKAO');
-  console.log('Closed profile, unrelated reply and selected profile persistence passed');
+const assert=require('node:assert/strict');
+const {providersFor}=require('../src/services/IdentityRules.ts');
+const {SocialAuthAdapter}=require('../src/services/SocialAuthAdapter.ts');
+const old=JSON.stringify({provider:'GUEST',nickname:'abc',loggedIn:true,userId:'fake'});
+const saved=new Map([['neon_bounce_profile_v1',old]]);
+global.localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
+global.location={hash:'',hostname:'localhost'};
+global.window={setTimeout,clearTimeout};
+async function run(){
+  assert.deepEqual(providersFor('KR'),['APPLE','GOOGLE','KAKAO']);
+  for(const country of ['JP','TH','TW']) assert.deepEqual(providersFor(country),['APPLE','GOOGLE','LINE']);
+  assert.equal(providersFor('ID').length,4);
+  const auth=new SocialAuthAdapter();
+  await auth.restore();
+  assert.ok(!auth.hasCompletedLogin());
+  const token='1'.repeat(64);
+  const user={userId:'',nickname:'',provider:'APPLE'};
+  const ticket='2'.repeat(64);
+  let offline=false,late;
+  window.madhandDevice={league:async(body,proof)=>{
+    if(offline) throw Error('offline');
+    switch(body.action){
+      case 'auth.begin':return {start:'3'.repeat(64),proof:'4'.repeat(64)};
+      case 'auth.browser':return {ticket};
+      case 'auth.finish':assert.equal(proof,'4'.repeat(64));return {...user,token};
+      case 'auth.nickname':
+        assert.equal(proof,token);
+        Object.assign(user,{userId:'user-A',nickname:body.name});return {...user};
+      case 'auth.restore':assert.equal(proof,token);return {...user};
+      case 'auth.logout':return {};
+      default:throw Error('unexpected');
+    }
+  }};
+  await auth.signInWithProvider('APPLE');
+  assert.equal(auth.needsNickname(),true);
+  assert.ok(!auth.hasCompletedLogin());
+  assert.ok(!auth.sessionFor('user-A'));
+  await assert.rejects(auth.updateNickname('   '));
+  await auth.updateNickname('미친손');
+  assert.equal(auth.sessionFor('user-A'),token);
+  assert.ok(!auth.sessionFor('user-B'));
+  const reload=new SocialAuthAdapter();
+  assert.ok(!reload.hasCompletedLogin());
+  await reload.restore();
+  assert.equal(reload.getProfile().nickname,'미친손');
+  offline=true;
+  assert.ok(!await reload.verifyPlay());
+  assert.ok(!reload.hasCompletedLogin());
+  offline=false;
+  await reload.restore();
+  await reload.logout();
+  assert.ok(!reload.hasCompletedLogin());
+  assert.equal(saved.get('neon_bounce_profile_v1'),old);
+  window.madhandDevice.league=()=>new Promise(resolve=>{late=resolve;});
+  const pending=reload.signInWithProvider('APPLE');
+  reload.cancel();
+  late({start:ticket,proof:token});
+  await pending.catch(()=>{});
+  assert.ok(!reload.hasCompletedLogin());
+  const {OfflineStorage}=require('../src/services/OfflineStorage.ts');
+  const storage=new OfflineStorage();
+  const oldKey='neon_bounce_overdrive_save_v1';
+  saved.set(oldKey,JSON.stringify({clearedStages:[1,2],gems:40}));
+  storage.bindPlayer('A');
+  assert.equal(storage.getSave().gems,40);
+  storage.bindPlayer('B');
+  assert.deepEqual(storage.getSave().clearedStages,[]);
+  assert.equal(storage.getSave().gems,0);
+  storage.addGems(25);
+  const recovered=new OfflineStorage();
+  recovered.bindPlayer('B');
+  assert.equal(recovered.getSave().gems,25);
+  recovered.bindPlayer('A');
+  assert.equal(recovered.getSave().gems,40);
+  assert.deepEqual(recovered.getSave().clearedStages,[1,2]);
+  console.log('Account save isolation and reopen passed');
+  console.log('Regional choices, legacy guest rejection, name gate, recovery, play verification, logout and cancellation passed');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

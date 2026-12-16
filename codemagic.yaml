@@ -21,6 +21,9 @@ workflows:
           node ios/Tests/lifecycle.cjs
           node tests/game-name.cjs
           node tests/menu-copy.cjs
+          node tests/profile-choice.cjs
+          node tests/accounts.mjs
+          node tests/oauth-providers.mjs
           node tests/effect-purchase-contract.cjs
           node tests/timing-contract.cjs
           node tests/chart-contract.cjs
@@ -34,6 +37,7 @@ workflows:
           if ! command -v ffmpeg >/dev/null; then brew install ffmpeg; fi
           ffmpeg -hide_banner -encoders | grep -w libmp3lame
           npm run build:ios
+          cp ios/Tests/login-fixture.js ios/Web/login-fixture.js
           cp ios/Tests/duo-probe.js ios/Web/duo-probe.js
       - name: Build unsigned, play both stages and verify Duo hinge transitions
         script: |

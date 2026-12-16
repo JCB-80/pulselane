@@ -102,3 +102,11 @@
 - `ffbc1e9`에서 모드 탐색, 첫 화면 촬영, 오류 보고, 첫 부팅 실패 처리, 랭킹 리디렉션 콜백을 수정했다. 임시 Mac에서 검사 시작 전 꺼져 있었던 해당 Duo만 부팅 실패 시 한 번 재시도한다. 로컬 기기와 원래 실행 중인 시뮬레이터는 건드리지 않는다.
 - Antigravity 작성 스타일을 `src/ui/frontstage.css`로 통합했다. 기존 로그인 방식과 브랜드, 버튼 동작을 유지하고 실제 곡명과 BPM을 보여 주는 `src/ui/TrackLoading.ts`를 연결했다. 초기 로딩, 게스트, 투어·하드코어 로비, 곡 로딩과 플레이 화면은 수정본으로 다시 확인해야 한다.
 - 정적 검사, TypeScript, 공통 계약 19개, iOS Python 사례 12개, 로딩 3개 언어 × 25곡과 Antigravity 코드 재검토를 통과했다. 실행별 증거와 최신 상태는 `F:/ChatGPT_Work/2026-10-28/madhand-antigravity-20261216/Codemagic-run-1.md`에 구분했다. 미통과 상태에서 main 병합이나 배포 금지. 새 APK·AAB 작업은 등록하지 않는다.
+
+## 2026-12-16 계정 인증과 닉네임
+
+- 작업 경로는 `C:/Users/seo44/.codex/worktrees/madhand-cm-1215/pulselane`, 브랜치는 `codex/madhand-ios-simulator-20261215`입니다. 로그인·로비·상점 아트와 연주 무대는 유지합니다. 과거 게스트 입장 안내는 폐기했습니다.
+- `src/services/SocialAuthAdapter.ts`, `src/ui/SignIn.ts`, Android MainActivity, iOS LeagueBridge, `server/accounts.mjs`와 `server/social-oauth.mjs`에서 계정 인증과 닉네임 저장을 요구합니다. 미인증·닉네임 미설정·서버 확인 실패 시 입장을 차단합니다. 기존 랭킹 지갑 연결 및 지역별 공급자 설정은 [서버 문서](server/SIGN_IN.md)에 있습니다.
+- PC에서 모의 공급자 6종과 서명 거부, 로컬 SQLite API, 닉네임·로그아웃, 계정별 저장과 복구, 25단계 보상·부활, 3개 언어 메뉴, iOS 호스트 이벤트, TypeScript와 iOS 프로젝트 및 Python 12개 사례를 확인했습니다. Android는 Java 소스 문법과 매니페스트만 확인했습니다.
+- 수동 확인 자료는 `F:/ChatGPT_Work/2026-10-28/madhand-antigravity-20261216/identity`에 있습니다. 소형 화면 글꼴과 여백 수정 후 Antigravity의 PNG 재검토에 추가 지적이 없었습니다.
+- 공급자 운영 키, 반환 주소와 서버 배포는 미확인입니다. 이번 변경으로 실계정 인증·Xcode·Codemagic·실기기·Duo 전환은 실행하지 않았습니다. Debug 시뮬레이터 계정 모의 검사는 실제 소셜 인증과 구분합니다. APK·AAB 빌드, main 병합과 배포는 보류합니다.

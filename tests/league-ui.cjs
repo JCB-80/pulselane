@@ -11,7 +11,7 @@ async function main(){
   const instance=await localGame(path.resolve(out,'build'),':memory:',0);
   const db=instance.db;
   const song=songs[0], past=Date.now()-Math.ceil(song.seconds*1000)-1500;
-  const user=db.handle('',{action:'join',name:'연주자'},past);
+  const user=require('./identity-fixture.cjs').legacyPlayer(db,'연주자',past);
   const id=db.handle(user.token,{action:'start',stage:1,mode:'STAGE_TOUR',track:song.id,notes:song.notes.length},past).run;
   const receipt=db.handle(user.token,{action:'finish',run:id,events:song.notes.map(n=>[n.id,n.id%10-5])},past+Math.ceil(song.seconds*1000));
   db.grantVerified(user.id,'test-loop','practice');
@@ -35,10 +35,7 @@ async function main(){
       if(u.origin!==origin)return r.abort();
       return r.continue();
     });
-    await page.addInitScript(secret=>{
-      localStorage.setItem('neon_bounce_profile_v1',JSON.stringify({userId:'TEMP',nickname:'연주자',provider:'GUEST',loggedIn:true}));
-      localStorage.setItem('pulse.league.1.TEMP',secret);
-    },user.token);
+    await require('./identity-fixture.cjs').useTestAccount(page,db,user);
     const click=sel=>page.locator(sel).click();
     const live=()=>page.locator('[data-server-online]').waitFor({state:'visible'});
     await page.goto(origin+'/index.html',{waitUntil:'networkidle'});

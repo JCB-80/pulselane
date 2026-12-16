@@ -1,10 +1,10 @@
 import { DatabaseSync } from 'node:sqlite';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { IAP_PRODUCTS } from '../src/config/gameConfig.ts';
 import { DAY, EPOCH, dailyPicks, rankPlayers, settleCoins, reviveCost, reviveDiscount, seasonAt } from '../src/gameplay/LeagueRules.ts';
+import { normalizeNickname } from '../src/services/IdentityRules.ts';
 import { check, hash, songs, verifyPlay } from './score-check.mjs';
 
-const clean = text => String(text || 'PLAYER').replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim().slice(0,20) || 'PLAYER';
 function daily(user, day) {
   if (user.daily?.day !== day) user.daily={day,clears:{},picks:dailyPicks(user.highest,day),ad:0,vip:0,proofs:0};
   return user.daily;
@@ -179,6 +179,14 @@ export class League {
     });
   }
 
+  createMember(name,now,digest) {
+    const user={id:randomUUID(),name:normalizeNickname(name),highest:0,fc:0,full:[],best:{},coins:0,tier:0,
+      reached:now,tickets:0,mail:[],vipUntil:0,pass:0,practice:false,unlocks:[],seasonClears:0,seasonKrw:0};
+    check(user.name,'invalid_nickname');
+    this.db.prepare('INSERT INTO members VALUES(?,?,?)').run(user.id,digest,JSON.stringify(user));
+    return user.id;
+  }
+
   handle(token,body,now=Date.now()) {
     const time=this.tick(now);
     return this.transaction(()=>{
@@ -187,13 +195,6 @@ export class League {
         'discount','spend','paidKrw','seasonKrw','precision','revived','earned','accuracy','featured'])
         check(!(field in body),'server_owned');
       const action=body.action;
-      if(action==='join') {
-        const secret=randomBytes(32).toString('hex');
-        const user={id:randomUUID(),name:clean(body.name),highest:0,fc:0,full:[],best:{},coins:0,tier:0,
-          reached:now,tickets:0,mail:[],vipUntil:0,pass:0,practice:false,unlocks:[],seasonClears:0,seasonKrw:0};
-        this.db.prepare('INSERT INTO members VALUES(?,?,?)').run(user.id,hash(secret),JSON.stringify(user));
-        return {token:secret,id:user.id};
-      }
       check(typeof token==='string' && /^[a-f0-9]{64}$/.test(token),'unauthorized');
       const row=this.db.prepare('SELECT data FROM members WHERE auth=?').get(hash(token));
       check(row,'unauthorized');
@@ -202,7 +203,6 @@ export class League {
       const discount=reviveDiscount(user.seasonKrw??0);
       const id=user.id;
       if (action==='status') {
-        if(body.name) user.name=clean(body.name);
         // Polling the lobby must never add a spectator to the live standings.
         if (row.data!==JSON.stringify(user)) this.write(user);
         const board=rankPlayers(this.board());

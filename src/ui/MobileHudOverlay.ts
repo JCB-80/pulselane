@@ -1,5 +1,6 @@
 import { bindSongPicker } from './SongPicker';
-import { jacket, profileChoices, stageBackdrop, titleMark } from './RecordArt';
+import { signInScreen, authError, signOut } from './SignIn';
+import { jacket, providerNames, stageBackdrop, titleMark } from './RecordArt';
 import { catalog, departmentLinks, departments, type Department, type Shelf } from './Storefront';
 import entranceStyles from './entrance.css?raw';
 import storeStyles from './boutique.css?raw';
@@ -54,9 +55,10 @@ import type { EventBus, GameEventMap } from '../core/EventBus';
 import type { GameStateId } from '../core/StateMachine';
 import type { OfflineStorage } from '../services/OfflineStorage';
 import type { ServerRankClient } from '../services/ServerRankClient';
-import type { SocialAuthAdapter, SocialProvider } from '../services/SocialAuthAdapter';
+import type { SocialAuthAdapter } from '../services/SocialAuthAdapter';
 
 export interface HudCallbacks {
+  onSignedIn?: () => void;
   onPressControl: (strong: boolean) => void;
   onStartPlay: (trackId: string, mode: GameModeId) => void;
   onCustomAudioSelected: (file: File, mode: GameModeId) => void;
@@ -90,7 +92,6 @@ export class MobileHudOverlay {
   private rankTimer=0;
   private shelf: Shelf = 'packs';
   private buying = false;
-  private choosingProfile = false;
   private fromShop = false;
   private shopReturn?: {tab: Department; top: number; expanded: boolean};
   private decorTab: Department = 'DECORS';
@@ -132,17 +133,13 @@ export class MobileHudOverlay {
     this.buildDom();
     bindControls(this.root, this.cb.onPressControl);
     this.bindBus();
-    this.renderLobby(false);
-    if (!this.auth.hasCompletedLogin()) {
-      this.renderLoginGate();
-    } else {
-      void this.syncServerRank();
-    }
+    this.requireLogin();
   }
 
   private async syncServerRank(): Promise<void> {
     const profile = this.auth.getProfile();
     const snap = await this.serverRank.fetchRank(this.selectedTrackId, profile.userId, profile.nickname);
+    if (!this.auth.hasCompletedLogin() || profile.userId!==this.auth.getProfile().userId) return;
     if (snap) this.storage.restoreServerCosmetics(snap.unlocks);
     if ((snap || this.lobbyEl.querySelector('[data-server-online]')) && !this.lobbyEl.classList.contains('nb-hidden') && this.auth.hasCompletedLogin()) {
       this.renderLobby(false);
@@ -545,7 +542,7 @@ export class MobileHudOverlay {
     this.reviveEl.classList.toggle('nb-hidden', state !== 'REVIVE_PROMPT');
     if (state !== 'REVIVE_PROMPT') this.reviveEl.replaceChildren();
     this.resultEl.classList.toggle('nb-hidden', state !== 'RESULT');
-    window.AndroidAds?.setBannerVisible?.(state === 'LOBBY' && !this.storage.getSave().adFreePass && !this.serverRank.getCached()?.vip);
+    window.AndroidAds?.setBannerVisible?.(state === 'LOBBY' && this.auth.hasCompletedLogin() && !this.storage.getSave().adFreePass && !this.serverRank.getCached()?.vip);
     if (state === 'PLAYING') {
       this.swipeHintEl.innerHTML = this.selectedTrackId === 'st01_funky_overdrive'
         ? pick(
@@ -565,6 +562,7 @@ export class MobileHudOverlay {
   }
 
   renderLobby(fetchServer = true): void {
+    if(!this.auth.hasCompletedLogin()) return;
     const save = this.storage.getSave();
     const profile = this.auth.getProfile();
     const srv = this.serverRank.getCached();
@@ -702,7 +700,7 @@ export class MobileHudOverlay {
       portrait(this.lobbyEl.querySelector('#nb-auth-btn'), save.hero, ['hello','idle','step'], 'nb-cast-mini');
     }
     const account = this.lobbyEl.querySelector<HTMLElement>('#nb-auth-btn span')!;
-    account.textContent = profile.nickname.replace(/^GUEST-(\d+)$/, pick('게스트 $1','Guest $1','ゲスト $1'));
+    account.textContent = profile.nickname;
     window.AndroidAds?.setBannerVisible?.(!save.adFreePass && !srv?.vip);
 
     // Smoothly center the currently selected album card in the horizontal carousel
@@ -1324,48 +1322,22 @@ export class MobileHudOverlay {
     this.modalEl.querySelector('#nb-modal-close')!.addEventListener('click', () => this.closeModal());
   }
 
-  private renderLoginGate(): void {
+  requireLogin(): void {
     window.AndroidAds?.setBannerVisible?.(false);
+    this.serverRank.reset?.();
     this.loginEl.classList.remove('nb-hidden');
-    this.lobbyEl.inert = true;
-    const edition = document.documentElement.dataset.edition;
-    this.loginEl.innerHTML = `
-      <div class="nb-glass nb-card nb-welcome">
-        ${titleMark()}
-        <p>${edition === 'practice' ? pick('하드코어 5곡 체험 · 진행 기록은 저장되지 않습니다', 'Five Hardcore tracks · Progress is not saved', 'ハードコア全5曲 · 記録は保存されません') :
-          pick('투어 20곡 · 하드코어 5곡', '20 Tour tracks · 5 Hardcore tracks', 'ツアー20曲とハードコア5曲')}</p>
-        <div id="nb-login-status" role="status"></div>
-        <button class="nb-btn nb-play-btn" id="nb-login-guest">${icon('play')}${pick('게스트로 시작', 'Continue as Guest', 'ゲストで始める')}</button>
-        ${profileChoices(true)}
-      </div>
-    `;
-    const statusEl = this.loginEl.querySelector<HTMLElement>('#nb-login-status')!;
-    const enter = () => {
+    this.lobbyEl.inert=true;
+    this.lobbyEl.innerHTML='';
+    this.modalEl.classList.add('nb-hidden');
+    this.activeModal='NONE';
+    signInScreen(this.loginEl,this.auth,()=>{
+      if(!this.auth.hasCompletedLogin()) return;
+      this.storage.bindPlayer(this.auth.getProfile().userId);
+      this.cb.onSignedIn?.();
       this.loginEl.classList.add('nb-hidden');
-      this.lobbyEl.inert = false;
+      this.loginEl.innerHTML='';
+      this.lobbyEl.inert=false;
       this.renderLobby(true);
-    };
-    const keys = this.loginEl.querySelectorAll<HTMLButtonElement>('button');
-    this.loginEl.querySelectorAll<HTMLButtonElement>('[data-first-login]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const prov = btn.dataset.firstLogin as Exclude<SocialProvider, 'GUEST'>;
-        statusEl.textContent = pick('프로필 확인 중…', 'Checking profile…', 'プロフィールを確認中…');
-        keys.forEach(key => key.disabled = true);
-        try {
-          const current = () => btn.isConnected && !this.loginEl.classList.contains('nb-hidden');
-          if (await this.auth.signInWithProvider(prov,current) && current()) enter();
-          else statusEl.textContent = pick('프로필 선택을 취소했어요.', 'Selection cancelled.', '選択をキャンセルしました。');
-        } catch {
-          statusEl.textContent = pick('프로필을 열지 못했어요. 다시 선택해 주세요.', 'Try selecting the profile again.', 'もう一度選択してください。');
-        } finally {
-          keys.forEach(key => key.disabled = false);
-        }
-      });
-    });
-
-    this.loginEl.querySelector('#nb-login-guest')!.addEventListener('click', () => {
-      this.auth.continueAsGuest();
-      enter();
     });
   }
 
@@ -1375,49 +1347,36 @@ export class MobileHudOverlay {
       <div class="nb-glass nb-card nb-panel nb-profile">
         ${menuHead('user',pick('프로필','Profile','プロフィール'))}
         <div class="nb-menu-body">
-        <div class="nb-profile-id">${icon('user')}<div><b id="nb-profile-name"></b><small>${profile.provider==='GUEST'?pick('게스트','Guest','ゲスト'):profile.provider}</small></div></div>
+        <div class="nb-profile-id">${icon('user')}<div><b id="nb-profile-name"></b><small>${providerNames[profile.provider]}</small></div></div>
         <label for="nb-nick-input">${pick('랭킹 닉네임','Ranking name','ランキング名')}</label>
         <div class="nb-name-row">
           <input id="nb-nick-input" type="text" maxlength="16" autocomplete="off" placeholder="${pick('닉네임 입력','Enter nickname','ニックネーム')}" />
           <button class="nb-btn nb-primary" id="nb-nick-save">${pick('저장','Save','保存')}</button>
         </div>
-        ${profileChoices(false)}
+        <button class="nb-btn mh-secondary" id="mh-signout">${signOut}</button>
         <div class="mh-profile-status" role="status"></div>
         </div>
       </div>
     `;
     this.modalEl.querySelector('#nb-profile-name')!.textContent=profile.nickname;
     this.modalEl.querySelector<HTMLInputElement>('#nb-nick-input')!.value=profile.nickname;
-    this.modalEl.querySelector('#nb-nick-save')!.addEventListener('click', () => {
-      const inp = this.modalEl.querySelector<HTMLInputElement>('#nb-nick-input')!;
-      this.auth.updateNickname(inp.value);
-      this.closeModal();
-      void this.syncServerRank();
+    const save=this.modalEl.querySelector<HTMLButtonElement>('#nb-nick-save')!;
+    const logout=this.modalEl.querySelector<HTMLButtonElement>('#mh-signout')!;
+    const close=this.modalEl.querySelector<HTMLButtonElement>('#nb-modal-close')!;
+    logout.addEventListener('click',async()=>{
+      save.disabled=logout.disabled=close.disabled=true;
+      await this.auth.logout();
+      location.reload();
     });
-    const busy = () => {
-      this.modalEl.querySelectorAll<HTMLButtonElement>('[data-prov],#nb-nick-save')
-        .forEach(key => key.disabled = this.choosingProfile);
-    };
-    busy();
-    this.modalEl.querySelectorAll<HTMLButtonElement>('[data-prov]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        if (this.choosingProfile) return;
-        const current = () => btn.isConnected && this.activeModal==='AUTH';
-        const status = this.modalEl.querySelector<HTMLElement>('.mh-profile-status')!;
-        this.choosingProfile = true;
-        busy();
-        status.textContent = pick('프로필 확인 중…','Checking profile…','プロフィールを確認中…');
-        try {
-          const prof = await this.auth.signInWithProvider(btn.dataset.prov as Exclude<SocialProvider, 'GUEST'>,current);
-          if (prof && current()) this.closeModal();
-          else if (current()) status.textContent = pick('프로필 선택을 취소했어요.','Selection cancelled.','選択をキャンセルしました。');
-        } catch {
-          if (current()) status.textContent = pick('프로필을 다시 선택해 주세요.','Try selecting the profile again.','もう一度選択してください。');
-        } finally {
-          this.choosingProfile = false;
-          if (this.activeModal==='AUTH') busy();
-        }
-      });
+    save.addEventListener('click',async()=>{
+      const input=this.modalEl.querySelector<HTMLInputElement>('#nb-nick-input')!;
+      input.disabled=save.disabled=logout.disabled=close.disabled=true;
+      try {
+        await this.auth.updateNickname(input.value);
+        if(save.isConnected) this.closeModal();
+      } catch(err) {
+        if(save.isConnected) this.modalEl.querySelector<HTMLElement>('.mh-profile-status')!.textContent=authError(err);
+      } finally {input.disabled=save.disabled=logout.disabled=close.disabled=false;}
     });
     this.modalEl.querySelector('#nb-modal-close')!.addEventListener('click', () => this.closeModal());
   }

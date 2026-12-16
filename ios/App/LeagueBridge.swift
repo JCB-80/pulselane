@@ -1,9 +1,12 @@
 import Foundation
 import WebKit
+import AuthenticationServices
 
 /// WKWebView 12 doesn't reliably send a custom-scheme origin in CORS requests.
 /// Accept the same league JSON as Android without opening a generic network proxy.
 final class LeagueBridge: NSObject, WKScriptMessageHandler {
+    private var browser: ASWebAuthenticationSession?
+    private weak var hostWindow: UIWindow?
     private let endpoint = URL(string: "https://programs.hamankorea.me/pulselane/api/league")!
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -21,6 +24,12 @@ final class LeagueBridge: NSObject, WKScriptMessageHandler {
               token.isEmpty || token.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil,
               let body = request["payload"] as? [String: Any], JSONSerialization.isValidJSONObject(body),
               let data = try? JSONSerialization.data(withJSONObject: body), data.count <= 65536 else { return }
+        if body["action"] as? String == "auth.browser" {
+            guard token.isEmpty, let start = body["start"] as? String,
+                  start.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else { return }
+            openSignIn(start, id: id, webView: webView)
+            return
+        }
         var job = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2.4)
         job.httpMethod = "POST"
         job.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -40,7 +49,44 @@ final class LeagueBridge: NSObject, WKScriptMessageHandler {
         }.resume()
     }
 
+    private func openSignIn(_ start: String, id: String, webView: WKWebView) {
+        func reply(_ value: String) {
+            guard webView.url?.absoluteString == "madhand://app/index.html",
+                  let data = try? JSONSerialization.data(withJSONObject: ["ok": true, "ticket": value]) else { return }
+            let encoded = data.base64EncodedString()
+            webView.evaluateJavaScript("window.madhandReply && window.madhandReply({id:'\(id)', status:200, body:'\(encoded)'})", completionHandler: nil)
+        }
+        guard browser == nil, let window = webView.window else { reply("error"); return }
+        hostWindow = window
+        let url = endpoint.appendingPathComponent("auth").appendingPathComponent("open").appendingPathComponent(start)
+        let scheme = "com.haman.neonbounce.login"
+        let login = ASWebAuthenticationSession(url: url, callbackURLScheme: scheme) { [weak self] result, _ in
+            DispatchQueue.main.async {
+                self?.browser = nil
+                guard let url = result, url.scheme == scheme, url.host == "callback",
+                      url.path.range(of: "^/([a-f0-9]{64}|cancel|error)$", options: .regularExpression) != nil else {
+                    reply("cancel")
+                    return
+                }
+                reply(String(url.path.dropFirst()))
+            }
+        }
+        if #available(iOS 13.0, *) { login.presentationContextProvider = self }
+        browser = login
+        if !login.start() {
+            browser = nil
+            reply("error")
+        }
+    }
+
     deinit { session.invalidateAndCancel() }
+}
+
+@available(iOS 13.0, *)
+extension LeagueBridge: ASWebAuthenticationPresentationContextProviding {
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        return hostWindow ?? ASPresentationAnchor()
+    }
 }
 
 private final class RejectRedirects: NSObject, URLSessionTaskDelegate {

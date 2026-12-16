@@ -326,7 +326,6 @@
 .nb-pass-tier .nb-buy-pill { padding-inline:2px; font-size:10px; }
 .nb-pass-tier .nb-icon { width:12px; height:12px; }
 #nb-nick-input { min-width:0; }
-html[data-edition] .nb-login [data-first-login],html[data-edition] .nb-card [data-prov] { display:none; }
 html[data-edition] .nb-login .nb-welcome { gap:15px; padding:24px 17px; }
 .nb-login {
   z-index:60; justify-content:flex-end; padding-bottom:max(6dvh,env(safe-area-inset-bottom));
@@ -341,20 +340,6 @@ html[data-edition] .nb-login .nb-welcome { gap:15px; padding:24px 17px; }
 .nb-login p { font-size:12px; line-height:1.5; color:#cfdcef; }
 .nb-login #nb-login-status { font-size:11px; color:var(--ice); }
 .nb-login #nb-login-status:empty { display:none; }
-.nb-btn:is([data-first-login],[data-prov]) {
-  min-height:46px; display:flex; align-items:center; justify-content:center;
-  border-radius:12px; font-size:13.5px; font-weight:800;
-}
-.nb-btn:is([data-first-login=GOOGLE],[data-prov=GOOGLE]) {
-  background:#fff; color:#13223b; --light:#fff; --lip:#a8afbd; text-shadow:none;
-}
-.nb-btn:is([data-first-login=KAKAO],[data-prov=KAKAO]) {
-  background:#fee500; color:#16130b; --light:#fff691; --lip:#b58612; text-shadow:none;
-}
-.nb-btn:is([data-first-login=APPLE],[data-prov=APPLE]) {
-  background:linear-gradient(#1f2431,#090b15); --lip:#02040b;
-}
-#nb-login-guest { font-size:15px; min-height:48px; margin:3px 0 4px; }
 @media (max-width:350px),(max-height:680px) {
   .nb-lobby { padding: max(7px,env(safe-area-inset-top)) 10px max(7px,env(safe-area-inset-bottom)); }
   .nb-brand-wrap { margin-bottom:4px; }

@@ -1,3 +1,4 @@
+import {legacyPlayer} from './identity-fixture.cjs';
 import { strict as assert } from 'node:assert';
 import { League } from '../server/league.mjs';
 import { leagueServer } from '../server/pulselane-rank-server.mjs';
@@ -8,8 +9,9 @@ import { randomUUID } from 'node:crypto';
 const path=process.env.NEON_QA_OUTPUT_ROOT?resolve(process.env.NEON_QA_OUTPUT_ROOT,'wallet-'+randomUUID()+'.sqlite'):':memory:';
 let league=new League(path);
 let now=EPOCH+1000;
-const account=league.handle('',{action:'join',name:'검증자 <script>'},now);
-const other=league.handle('',{action:'join',name:'guest'},now);
+assert.throws(()=>legacyPlayer(league,'검증자 <script>',now),/invalid_nickname/);
+const account=legacyPlayer(league,'검증자',now);
+const other=legacyPlayer(league,'다른 연주자',now);
 const call=body=>league.handle(account.token,body,now);
 const status=()=>call({action:'status'});
 const start=(stage=1)=>{
@@ -22,9 +24,10 @@ const clear=(stage,delay=0)=>{
   now+=Math.ceil(1000*songs[stage-1].seconds)+delay;
   return call({action:'finish',run,events:events(stage)});
 };
+assert.throws(()=>league.handle('',{action:'join',name:'Player'},now),/unauthorized/);
 assert.throws(()=>league.handle('',{action:'status'},now),/unauthorized/);
 assert.throws(()=>start(2),/stage_locked/);
-assert.equal(status().rank,0,'a first-time guest has no ranking before a clear');
+assert.equal(status().rank,0,'a first-time player has no ranking before a clear');
 assert.equal(status().total,0);
 assert.deepEqual(status().top,[]);
 const stale=start(), run=start();
@@ -155,9 +158,10 @@ try{
      'Authorization':'Bearer '+token},body:JSON.stringify(body)});
  assert.equal((await fetch(root+'/api/leaderboard',{method:'POST'})).status,410);
  assert.equal((await post({action:'status'})).status,401);
- const {token}=await (await post({action:'join',name:'연주자'})).json();
- assert.equal((await (await post({action:'status'},token)).json()).coins,0);
+ assert.equal((await post({action:'join',name:'연주자'})).status,401);
+ const {token}=legacyPlayer(db,'기존 이용자');
+ assert.equal((await post({action:'status'},token)).status,401);
  assert.equal((await post({action:'status',name:'x'.repeat(66000)},token)).status,413);
- assert.equal((await post({action:'finish',score:1},token)).status,409);
+ assert.equal((await post({action:'finish',score:1},token)).status,401);
  console.log('Loopback HTTP, authentication, old endpoint and body limits passed');
 } finally { server.close(); db.close(); }

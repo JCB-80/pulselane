@@ -29,6 +29,7 @@ async function main(){
     tab.on('pageerror',e=>errors.push(e.message));
     tab.on('console',m=>{if(/shader error|VALIDATE_STATUS|GL_INVALID|WebGL.*error/i.test(m.text()))errors.push(m.text())});
     await tab.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    await require('./identity-fixture.cjs').useTestAccount(tab,instance.db);
     await tab.addInitScript(({key,gems,disable})=>{
       if(disable) {
         const original=HTMLCanvasElement.prototype.getContext;
@@ -36,7 +37,6 @@ async function main(){
           return id==='webgl2'?null:original.call(this,id,...args);
         };
       }
-      localStorage.setItem('neon_bounce_profile_v1',JSON.stringify({userId:'TEMP',nickname:'연주자',provider:'GUEST',loggedIn:true}));
       if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({gems,clearedStages:Array.from({length:24},(_,i)=>i+1),
         equippedHitEffect:'stellar_wings',unlockedHitEffects:['neon_ring','stellar_wings'],
         equippedDecors:['woofer_speaker','laser_grid','club_spotlights','eclipse_corona','crowd_glowsticks','floating_rings'],

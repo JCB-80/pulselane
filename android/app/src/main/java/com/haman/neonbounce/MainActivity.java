@@ -1,13 +1,11 @@
 package com.haman.neonbounce;
 
-import android.accounts.AccountManager;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,8 +19,6 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import androidx.activity.OnBackPressedCallback;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
@@ -30,8 +26,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import com.android.billingclient.api.AcknowledgePurchaseParams;
 import com.android.billingclient.api.BillingClient;
 import com.android.billingclient.api.BillingClientStateListener;
@@ -64,8 +58,8 @@ public class MainActivity extends AppCompatActivity implements PurchasesUpdatedL
     private BillingClient billingClient;
     private final Map<String, ProductDetails> livePlayProducts = new HashMap<>();
     private String pendingSku = null;
-    private String pendingAuthProvider = null;
-    private ActivityResultLauncher<Intent> accountPickerLauncher;
+    private final java.util.concurrent.atomic.AtomicReference<String> loginTicket =
+        new java.util.concurrent.atomic.AtomicReference<>("");
 
     private static final List<String> ALL_SKUS = Arrays.asList(
         "nb_remove_ads_forever",
@@ -134,105 +128,54 @@ public class MainActivity extends AppCompatActivity implements PurchasesUpdatedL
         }
     }
 
+    // The system browser sees a single-use launch identifier only.
     public class AndroidAuthBridge {
         @JavascriptInterface
-        public boolean signIn(String provider) {
-            final String prov = provider != null ? provider.toUpperCase() : "GOOGLE";
-            pendingAuthProvider = prov;
+        public String region() { return java.util.Locale.getDefault().getCountry(); }
+
+        @JavascriptInterface
+        public void openLogin(String start) {
+            if (start == null || !start.matches("[0-9a-f]{64}")) return;
+            loginTicket.set("");
             runOnUiThread(() -> {
-                if ("GOOGLE".equals(prov)) {
-                    try {
-                        Intent intent = AccountManager.newChooseAccountIntent(
-                            null, null, new String[]{"com.google"}, null, null, null, null
-                        );
-                        accountPickerLauncher.launch(intent);
-                        return;
-                    } catch (Exception ignored) {
-                        // fallback below
-                    }
-                } else if ("KAKAO".equals(prov)) {
-                    try {
-                        getPackageManager().getPackageInfo("com.kakao.talk", 0);
-                        Intent intent = AccountManager.newChooseAccountIntent(
-                            null, null, new String[]{"com.kakao.account"}, null, null, null, null
-                        );
-                        accountPickerLauncher.launch(intent);
-                        return;
-                    } catch (Exception ignored) {
-                        // fallback below
-                    }
+                if (webView == null || !"https://appassets.androidplatform.net/index.html".equals(webView.getUrl())) {
+                    loginTicket.set("error");
+                    return;
                 }
-                completeFallbackDeviceAuth(prov);
+                Uri uri = Uri.parse("https://programs.hamankorea.me/pulselane/api/league/auth/open/" + start);
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+                } catch (android.content.ActivityNotFoundException | SecurityException error) {
+                    loginTicket.set("error");
+                }
             });
-            return true;
         }
+
+        @JavascriptInterface
+        public String takeTicket() { return loginTicket.getAndSet(""); }
     }
 
-    private String shortSha256(String input) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] hash = md.digest(input.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < 6 && i < hash.length; i++) {
-                sb.append(String.format("%02x", hash[i]));
-            }
-            return sb.toString().toUpperCase();
-        } catch (Exception e) {
-            return Integer.toHexString(input.hashCode()).toUpperCase();
-        }
+    private void receiveLogin(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return;
+        String uri = intent.getDataString();
+        String prefix = "com.haman.neonbounce.login://callback/";
+        if (uri == null || !uri.startsWith(prefix)) return;
+        String value = uri.substring(prefix.length());
+        if (value.matches("[0-9a-f]{64}|cancel|error")) loginTicket.set(value);
+        intent.setData(null);
     }
 
-    private void completeFallbackDeviceAuth(String prov) {
-        String androidId = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
-        if (androidId == null || androidId.isEmpty()) androidId = "PULSELANE_DEV";
-        String uid = prov + "_" + shortSha256(prov + ":" + androidId);
-        String nick = "KAKAO".equals(prov) ? "카카오_" + uid.substring(uid.length() - 4)
-            : "APPLE".equals(prov) ? "Apple_" + uid.substring(uid.length() - 4)
-            : "Google_" + uid.substring(uid.length() - 4);
-        notifyJsAuthResult(true, prov, uid, nick);
-    }
-
-    private void notifyJsAuthResult(boolean ok, String provider, String userId, String nickname) {
-        final String safeProv = provider == null ? "" : provider.replace("'", "");
-        final String safeUid = userId == null ? "" : userId.replace("'", "");
-        final String safeNick = nickname == null ? "" : nickname.replace("'", "").replace("\\", "");
-        runOnUiThread(() -> {
-            if (webView != null) {
-                webView.evaluateJavascript(
-                    "window.dispatchEvent(new CustomEvent('pulse-auth-result', { detail: { ok: " + ok
-                        + ", provider: '" + safeProv + "', userId: '" + safeUid + "', nickname: '" + safeNick + "' } }));",
-                    null
-                );
-            }
-        });
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        receiveLogin(intent);
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        accountPickerLauncher = registerForActivityResult(
-            new ActivityResultContracts.StartActivityForResult(),
-            result -> {
-                String prov = pendingAuthProvider != null ? pendingAuthProvider : "GOOGLE";
-                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                    String accName = result.getData().getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
-                    if (accName != null && !accName.trim().isEmpty()) {
-                        String trimmed = accName.trim();
-                        String nick = trimmed.contains("@") ? trimmed.substring(0, trimmed.indexOf('@')) : trimmed;
-                        if (nick.length() > 16) nick = nick.substring(0, 16);
-                        String uid = prov + "_" + shortSha256(prov + ":" + trimmed.toLowerCase());
-                        notifyJsAuthResult(true, prov, uid, nick);
-                        return;
-                    }
-                }
-                if ("KAKAO".equals(prov)) {
-                    completeFallbackDeviceAuth(prov);
-                } else {
-                    notifyJsAuthResult(false, prov, "", "");
-                }
-            }
-        );
+        receiveLogin(getIntent());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -281,6 +224,11 @@ public class MainActivity extends AppCompatActivity implements PurchasesUpdatedL
             .build();
 
         webView.setWebViewClient(new WebViewClientCompat() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !"https://appassets.androidplatform.net/index.html".equals(request.getUrl().toString());
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
