@@ -10,7 +10,7 @@ export interface UserProfile {
 
 declare global {
   interface Window {
-    AndroidAuth?: { openLogin(start:string):void; takeTicket():string; region():string };
+    AndroidAuth?: { ready?():void; appSettings?():void; lowMemory?():boolean; openLogin(start:string):void; takeTicket():string; region():string };
     madhandRegion?:string;
   }
 }
@@ -167,7 +167,8 @@ export class SocialAuthAdapter {
     this.cancel();
     this.profile=undefined;
     this.token='';
-    if(localStorage.getItem(sessionKey)===token) localStorage.removeItem(sessionKey);
+    try {if(localStorage.getItem(sessionKey)===token) localStorage.removeItem(sessionKey);}
+    catch { /* Continue server revocation even if local storage is unavailable. */ }
     if(token) await post({action:'auth.logout'},token).catch(()=>{});
   }
 }

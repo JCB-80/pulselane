@@ -37,6 +37,7 @@ workflows:
           if ! command -v ffmpeg >/dev/null; then brew install ffmpeg; fi
           ffmpeg -hide_banner -encoders | grep -w libmp3lame
           npm run build:ios
+          cp ios/Tests/MADHAND.storekit ios/Web/MADHAND.storekit
           cp ios/Tests/login-fixture.js ios/Web/login-fixture.js
           cp ios/Tests/duo-probe.js ios/Web/duo-probe.js
       - name: Build unsigned, play both stages and verify Duo hinge transitions

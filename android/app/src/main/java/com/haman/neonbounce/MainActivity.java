@@ -2,6 +2,11 @@ package com.haman.neonbounce;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
+import android.provider.Settings;
+import android.webkit.RenderProcessGoneDetail;
+import android.widget.Button;
+import androidx.core.view.ViewCompat;
+import androidx.core.graphics.Insets;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -129,7 +134,51 @@ public class MainActivity extends AppCompatActivity implements PurchasesUpdatedL
     }
 
     // The system browser sees a single-use launch identifier only.
+    private boolean recovering;
+    private boolean gamingServicesStarted;
+
+    private void showRecovery() {
+        if (recovering || isFinishing() || isDestroyed()) return;
+        recovering = true;
+        Button retry = new Button(this);
+        retry.setText(R.string.webview_retry);
+        retry.setOnClickListener(v -> recreate());
+        setContentView(retry);
+    }
+
     public class AndroidAuthBridge {
+        @JavascriptInterface
+        public void appSettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName())));
+                } catch (RuntimeException unavailable) {
+                    android.widget.Toast.makeText(MainActivity.this, R.string.settings_manual,
+                        android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void ready() {
+            runOnUiThread(() -> {
+                if (gamingServicesStarted || isFinishing() || isDestroyed()) return;
+                gamingServicesStarted = true;
+                initAdMobBanner();
+                initBillingClient();
+            });
+        }
+
+        @JavascriptInterface
+        public boolean lowMemory() {
+            android.app.ActivityManager manager = (android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
+            if (manager == null || manager.isLowRamDevice()) return true;
+            android.app.ActivityManager.MemoryInfo info = new android.app.ActivityManager.MemoryInfo();
+            manager.getMemoryInfo(info);
+            return info.lowMemory || info.totalMem <= 4294967296L;
+        }
+
         @JavascriptInterface
         public String region() { return java.util.Locale.getDefault().getCountry(); }
 
@@ -187,7 +236,15 @@ public class MainActivity extends AppCompatActivity implements PurchasesUpdatedL
         rootLayout.setOrientation(LinearLayout.VERTICAL);
         rootLayout.setBackgroundColor(Color.parseColor("#040714"));
 
-        webView = new WebView(this);
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (v, windowInsets) -> {
+            Insets safe = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout()
+                | WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime()
+                | WindowInsetsCompat.Type.mandatorySystemGestures());
+            v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            return windowInsets;
+        });
+        try { webView = new WebView(this); }
+        catch (RuntimeException | LinkageError missingProvider) { showRecovery(); return; }
         webView.setBackgroundColor(Color.parseColor("#040714"));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -201,7 +258,7 @@ public class MainActivity extends AppCompatActivity implements PurchasesUpdatedL
 
         bannerContainer = new FrameLayout(this);
         bannerContainer.setBackgroundColor(Color.parseColor("#040714"));
-        bannerContainer.setVisibility(View.VISIBLE);
+        bannerContainer.setVisibility(View.GONE);
         LinearLayout.LayoutParams adParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -211,7 +268,6 @@ public class MainActivity extends AppCompatActivity implements PurchasesUpdatedL
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
-        ws.setDatabaseEnabled(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setAllowFileAccess(false);
         ws.setAllowContentAccess(false);
@@ -224,6 +280,18 @@ public class MainActivity extends AppCompatActivity implements PurchasesUpdatedL
             .build();
 
         webView.setWebViewClient(new WebViewClientCompat() {
+            @androidx.annotation.RequiresApi(26)
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail details) {
+                if (view == webView) {
+                    webView = null;
+                    if (view.getParent() instanceof ViewGroup) ((ViewGroup)view.getParent()).removeView(view);
+                    view.destroy();
+                    showRecovery();
+                }
+                return true;
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !"https://appassets.androidplatform.net/index.html".equals(request.getUrl().toString());
@@ -245,7 +313,7 @@ public class MainActivity extends AppCompatActivity implements PurchasesUpdatedL
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                restoreOwnedPurchases();
+                if (gamingServicesStarted) restoreOwnedPurchases();
             }
         });
         webView.setWebChromeClient(new WebChromeClient());
@@ -255,18 +323,15 @@ public class MainActivity extends AppCompatActivity implements PurchasesUpdatedL
 
         setContentView(rootLayout);
         applyImmersiveFullscreen();
-        initAdMobBanner();
-        initBillingClient();
+        ViewCompat.requestApplyInsets(rootLayout);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (webView != null && webView.canGoBack()) {
-                    webView.goBack();
-                } else {
-                    setEnabled(false);
-                    getOnBackPressedDispatcher().onBackPressed();
-                }
+                if (webView == null || recovering) { finish(); return; }
+                webView.evaluateJavascript("Boolean(window.madhandBack && window.madhandBack())", handled -> {
+                    if (!"true".equals(handled) && !isFinishing() && !isDestroyed()) moveTaskToBack(true);
+                });
             }
         });
 
@@ -414,15 +479,28 @@ public class MainActivity extends AppCompatActivity implements PurchasesUpdatedL
     protected void onResume() {
         super.onResume();
         if (bannerAdView != null) bannerAdView.resume();
-        if (webView != null) webView.onResume();
+        if (webView != null) {
+            webView.onResume();
+            webView.evaluateJavascript("window.dispatchEvent(new Event('madhand-active'))", null);
+        }
         applyImmersiveFullscreen();
     }
 
     @Override
     protected void onPause() {
         if (bannerAdView != null) bannerAdView.pause();
-        if (webView != null) webView.onPause();
+        if (webView != null) {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('madhand-inactive'))", null);
+            webView.onPause();
+        }
         super.onPause();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (webView != null && level >= TRIM_MEMORY_RUNNING_LOW)
+            webView.evaluateJavascript("window.dispatchEvent(new Event('madhand-memory'))", null);
     }
 
     @Override

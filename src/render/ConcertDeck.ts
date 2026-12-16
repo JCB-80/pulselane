@@ -35,6 +35,7 @@ export class ConcertDeck {
   private shaderFailure=false;
   private lasers?:ConcertLasers;
   private horizon=-1;
+  private density=0;
   private width=0;
   private height=0;
   private readonly reflection=document.createElement('canvas');
@@ -103,9 +104,10 @@ export class ConcertDeck {
       backdrop:HTMLCanvasElement,st:SekaiRenderState,rig:RailTimeline,flash:number,lanes:readonly number[],
       bands:Float32Array,set:StageDecorId|undefined,reduced:boolean,show:BeamFrame,radius:number,discCenter:number):boolean {
     if(!this.available)return false;
-    if(this.width!==w || this.height!==h || this.horizon!==origin){
+    if(this.width!==w || this.height!==h || this.horizon!==origin || this.density!==dpr){
+      this.density=dpr;
       this.width=w; this.height=h; this.horizon=origin;
-      this.renderer.setPixelRatio(Math.min(2,Math.max(1,dpr)));
+      this.renderer.setPixelRatio(Math.min(2,Math.max(.25,dpr)));
       this.renderer.setSize(w,h,false);
       frameCamera(this.camera,w,h,origin);
     }

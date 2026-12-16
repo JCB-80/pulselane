@@ -1,3 +1,4 @@
+import './platform/android';
 import { setTrackLoading } from './ui/TrackLoading';
 import { missingItem } from './i18n/shop';
 import {PerfectStreak} from './gameplay/PerfectStreak.ts';
@@ -132,6 +133,15 @@ class NeonBounceSekaiApp {
   private lastFrameMs = performance.now();
 
   constructor() {
+    window.addEventListener('madhand-memory',()=>{
+      document.documentElement.dataset.light='true';
+      this.stageTour.dropCache();
+      if(!this.fsm.isPlaying() && this.fsm.state==='LOBBY') {
+        this.activeStage=null;
+        this.clock.releaseBuffer();
+      }
+      this.renderer.resize();
+    });
     const save = this.storage.getSave();
     this.clock = new AudioMasterClock(save.syncOffsetSec);
     this.sfx = new SfxSynthesizer(this.clock);
@@ -305,7 +315,7 @@ class NeonBounceSekaiApp {
     try {
       loaded = await this.stageTour.loadBuiltinStage(ctx, trackId);
     } catch (error) {
-      if (!window.madhandDevice) throw error;
+      if (!window.madhandDevice) {this.hud.renderLobby(false);return;}
       if (request === this.loadGeneration) window.madhandDevice.loadFailed();
       return;
     }

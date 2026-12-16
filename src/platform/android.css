@@ -1,0 +1,28 @@
+#stage-frame{flex:none;transform-origin:center} #hud-root input{font-size:16px;user-select:text} #hud-root button{touch-action:manipulation}
+#mh-resume, #mh-load-error { -webkit-appearance:none; touch-action:manipulation; white-space:nowrap; word-break:keep-all; }
+#hud-root input, #hud-root select { font-size:16px; -webkit-user-select:text; user-select:text; }
+#hud-root .nb-menu-body, #hud-root .nb-lobby { -webkit-overflow-scrolling:touch; }
+#hud-root .nb-pass-link { display:none; }
+#hud-root .nb-modal-bg .nb-card.nb-panel { max-height:100%; }
+#hud-root .nb-login .nb-welcome { padding:22px 16px; }
+#hud-root .nb-login .nb-brand { white-space:nowrap; }
+#mh-resume, #mh-load-error {
+  width:100%; height:100%; position:absolute; left:0; top:0; z-index:100;
+  background:rgba(2,7,17,.83); color:white; font:700 19px system-ui; border:none;
+}
+#mh-resume::before { content:"▶"; display:block; color:#8ceaff; font-size:32px; margin-bottom:10px; }
+.mh-wing { display:none; }
+html[data-wide="true"] #app-shell {
+  background:linear-gradient(#06091adb,#050719a1 46%,#020817e8),url('./art/eclipse-arena.png') center / cover;
+}
+html[data-wide="true"][data-playing="true"] .mh-wing {
+  display:flex; flex-direction:column; position:absolute; width:var(--wing);
+  pointer-events:none; padding:0 10px; text-align:center; align-items:center;
+  text-shadow:0 2px 12px #030413; font-variant-numeric:tabular-nums;
+}
+.mh-track { left:0; color:#87f4ff; }
+.mh-score { right:0; color:#ffb582; }
+.mh-wing small { font-size:11px; letter-spacing:2px; font-weight:800; }
+.mh-wing strong { font-size:19px; font-size:clamp(16px,2.7vw,30px); display:block; color:white; margin:8px 0; max-width:100%; overflow-wrap:break-word; }
+.mh-wing span { font-size:13px; font-weight:800; }
+html[data-compact=true] #hud-root button {min-height:var(--mh-touch)}

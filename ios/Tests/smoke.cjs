@@ -356,6 +356,7 @@ async function main(){
 main().catch(e=>{console.log(e.message);process.exitCode=1});
 
 async function signIn(page) {
+  await page.locator('#mh-access-continue').tap();
   await page.locator('[data-auth=APPLE]').tap();
   await page.locator('#nb-nick-input').waitFor();
   assert.equal(await page.locator('#nb-play-btn').count(),0);

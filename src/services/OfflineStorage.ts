@@ -80,8 +80,10 @@ export class OfflineStorage {
   bindPlayer(id:string) {
     if(!id) throw new Error('unauthorized');
     const key='madhand.save.owner';
-    if(!localStorage.getItem(key)) localStorage.setItem(key,id);
-    this.saveKey=localStorage.getItem(key)===id?STORAGE_KEY:STORAGE_KEY+':'+id;
+    try {
+      if(!localStorage.getItem(key)) localStorage.setItem(key,id);
+      this.saveKey=localStorage.getItem(key)===id?STORAGE_KEY:STORAGE_KEY+':'+id;
+    } catch {this.saveKey=STORAGE_KEY+':'+id;}
     this.data=this.load();
   }
 

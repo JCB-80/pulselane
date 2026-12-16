@@ -890,7 +890,7 @@ export class MobileHudOverlay {
         ${menuHead('shop',pick('상점','Shop','ショップ'),`<span class="nb-menu-value">${icon('gem')}<span data-wallet>${save.gems.toLocaleString()}</span></span>`)}
         <div class="nb-menu-body">
           <div class="mh-notice" role="status"></div>
-          ${window.madhandDevice ? departmentLinks() :
+          ${window.madhandDevice && !window.AndroidBilling ? departmentLinks() :
             catalog(this.shelf,save,!!window.AndroidBilling,this.buying) +
             seasonOffers(this.serverRank.getCached()) + (this.shelf==='packs' ? departmentLinks(true) : '')}
         </div>
@@ -1324,7 +1324,7 @@ export class MobileHudOverlay {
 
   requireLogin(): void {
     window.AndroidAds?.setBannerVisible?.(false);
-    this.serverRank.reset?.();
+    this.serverRank.reset();
     this.loginEl.classList.remove('nb-hidden');
     this.lobbyEl.inert=true;
     this.lobbyEl.innerHTML='';

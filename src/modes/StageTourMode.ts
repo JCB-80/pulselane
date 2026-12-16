@@ -1,3 +1,4 @@
+import {readAsset,withDeadline} from '../platform/limits.ts';
 import { BUILTIN_TRACKS, type TrackSpec } from '../config/gameConfig';
 import type { FftBeatGenerator } from '../audio/FftBeatGenerator';
 import type { BeatNode } from '../gameplay/BouncePhysics';
@@ -23,6 +24,8 @@ export class StageTourMode {
 
   constructor(private readonly generator: FftBeatGenerator) {}
 
+  dropCache() { this.cached=undefined; }
+
   getBuiltinTracks(): readonly TrackSpec[] {
     return BUILTIN_TRACKS;
   }
@@ -34,17 +37,15 @@ export class StageTourMode {
 
     if (!buffer && track.audioUrl && typeof window !== 'undefined' && window.madhandDevice) {
       this.cached = undefined;
-      buffer = await window.madhandDevice.readAudio(ctx, track.audioUrl);
+      buffer = await withDeadline(window.madhandDevice.readAudio(ctx,track.audioUrl),30000);
       if (Math.abs(buffer.duration - track.durationSec) >= .1) throw new Error('Unexpected recording length');
       this.cached = {key:cacheKey,buffer};
     } else if (!buffer && track.audioUrl) {
       try {
-        const resp = await fetch(track.audioUrl);
-        if (resp.ok) {
-          const arrBuf = await resp.arrayBuffer();
-          buffer = await ctx.decodeAudioData(arrBuf);
-          this.cached = { key: cacheKey, buffer };
-        }
+        this.cached=undefined;
+        const arrBuf=await readAsset(track.audioUrl,24*1024*1024);
+        buffer=await withDeadline(ctx.decodeAudioData(arrBuf),12000);
+        if(buffer?.length) this.cached={key:cacheKey,buffer};
       } catch {
         // Fallback to procedural synthesizer if offline audio missing
       }
@@ -64,8 +65,9 @@ export class StageTourMode {
     file: File,
     difficulty: 'EASY' | 'NORMAL' | 'HARD' = 'NORMAL'
   ): Promise<LoadedStage> {
-    const arrBuf = await file.arrayBuffer();
-    const buffer = await ctx.decodeAudioData(arrBuf);
+    if(!file?.size || file.size>24*1024*1024) throw Error('Unsupported audio size');
+    const arrBuf = await withDeadline(file.arrayBuffer(),10000);
+    const buffer = await withDeadline(ctx.decodeAudioData(arrBuf),15000);
     const nodes = this.generator.generateFromAudioBuffer(buffer, difficulty);
     const title = file.name.replace(/\.[^.]+$/, '').slice(0, 24).toUpperCase();
     const track: TrackSpec = {

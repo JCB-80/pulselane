@@ -1,3 +1,4 @@
+import {readAsset} from '../platform/limits.ts';
 import * as T from 'three';
 import {WingSparks} from './WingSparks';
 import {WING_MODELS,type WingId} from '../config/gameConfig.ts';
@@ -22,9 +23,7 @@ export function flightData(id:WingId):Promise<ArrayBuffer>{
       for(let i=0;i<data.length;i++)data[i]=bytes.charCodeAt(i);
       return data.buffer;
     }
-    const response=await fetch('./art/'+WING_MODELS[id].file);
-    if(!response.ok)throw Error('Wing model unavailable');
-    return response.arrayBuffer();
+    return readAsset('./art/'+WING_MODELS[id].file,16*1024*1024);
   })().catch(err=>{files.delete(id);throw err});
   files.set(id,pending);
   return pending;

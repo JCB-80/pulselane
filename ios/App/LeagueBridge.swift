@@ -24,6 +24,14 @@ final class LeagueBridge: NSObject, WKScriptMessageHandler {
               token.isEmpty || token.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil,
               let body = request["payload"] as? [String: Any], JSONSerialization.isValidJSONObject(body),
               let data = try? JSONSerialization.data(withJSONObject: body), data.count <= 65536 else { return }
+        if body["action"] as? String == "app.settings", token.isEmpty,
+           let settings = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(settings, options: [:]) { [weak webView] ok in
+                let data = Data("{\"ok\":true}".utf8).base64EncodedString()
+                webView?.evaluateJavaScript("window.madhandReply && window.madhandReply({id:'\(id)',status:\(ok ? 200 : 409),body:'\(data)'})", completionHandler: nil)
+            }
+            return
+        }
         if body["action"] as? String == "auth.browser" {
             guard token.isEmpty, let start = body["start"] as? String,
                   start.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else { return }

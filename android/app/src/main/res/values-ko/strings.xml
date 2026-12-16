@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">미친손</string>
+    <string name="webview_retry">Android 시스템 WebView를 확인한 뒤 눌러서 다시 시도하세요</string>
+    <string name="settings_manual">설정에서 애플리케이션, 미친손을 선택하세요</string>
 </resources>

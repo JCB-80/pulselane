@@ -1,3 +1,4 @@
+import {noticeNeeded,showNotice,openSettings} from './AccessNotice';
 import { pick } from '../i18n/i18n';
 import { deviceRegion, type SocialAuthAdapter, type SocialProvider } from '../services/SocialAuthAdapter';
 import { normalizeNickname } from '../services/IdentityRules';
@@ -19,6 +20,14 @@ export function authError(err:unknown) {
 export const signOut=pick('로그아웃','Sign out','ログアウト');
 
 export function signInScreen(root:HTMLElement,auth:SocialAuthAdapter,enter:()=>void) {
+  if(noticeNeeded()){
+    showNotice(root,()=>signInScreenReady(root,auth,enter));
+    return;
+  }
+  signInScreenReady(root,auth,enter);
+}
+function signInScreenReady(root:HTMLElement,auth:SocialAuthAdapter,enter:()=>void){
+  window.AndroidAuth?.ready?.();
   const reset=()=>auth.logout().finally(()=>location.reload());
   const render=(message='',waiting=false)=>{
     if(auth.hasCompletedLogin()) {enter();return;}
@@ -43,6 +52,23 @@ export function signInScreen(root:HTMLElement,auth:SocialAuthAdapter,enter:()=>v
     </div>`;
     const status=root.querySelector<HTMLElement>('#nb-login-status')!;
     status.textContent=message;
+    if(message && !waiting && !naming) {
+      const recovery=document.createElement('div');
+      recovery.className='mh-recovery';
+      const retry=document.createElement('button');
+      retry.className='nb-btn';
+      retry.textContent=pick('다시 확인','Try again','再確認');
+      retry.onclick=()=>signInScreenReady(root,auth,enter);
+      recovery.appendChild(retry);
+      if(window.AndroidAuth?.appSettings || location.protocol==='madhand:'){
+        const settings=document.createElement('button');
+        settings.className='nb-btn';
+        settings.textContent=pick('앱 설정','App settings','アプリ設定');
+        settings.onclick=openSettings;
+        recovery.appendChild(settings);
+      }
+      status.appendChild(recovery);
+    }
     if(waiting) {
       root.querySelector('#mh-cancel')!.addEventListener('click',()=>{auth.cancel();render();});
       return;

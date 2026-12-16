@@ -1,3 +1,4 @@
+import {withDeadline} from '../platform/limits.ts';
 import type { IapProductSpec } from '../config/gameConfig';
 import { locIap, pick } from '../i18n/i18n';
 
@@ -33,12 +34,12 @@ declare global {
 
 /**
  * Hybrid Billing & Rewarded-Ad Adapter:
- * - Uses native Android BillingClient v7 / AdMob bridge when packaged in Android WebView
+ * - Uses native Android BillingClient v8 / AdMob bridge when packaged in Android WebView
  * - Never simulates a completed transaction on the web
  */
 export class BillingAdapter {
   async purchaseProduct(product: IapProductSpec): Promise<PurchaseResult> {
-    // 1. Real Google Play BillingClient v7 bridge (inside Android APK/AAB)
+    // 1. Real Google Play BillingClient v8 bridge (inside Android APK/AAB)
     if (window.AndroidBilling) {
       if (window.AndroidBilling.hasLiveProduct?.(product.sku) && window.AndroidBilling.launchPlayPurchase) {
         try {
@@ -87,7 +88,7 @@ export class BillingAdapter {
 
     if (window.AndroidAds?.showRewarded) {
       try {
-        const ok = await window.AndroidAds.showRewarded(placement);
+        const ok = await withDeadline(Promise.resolve(window.AndroidAds.showRewarded(placement)),90000);
         return ok
           ? { ok: true, message: pick('광고 시청 완료','Ad finished','広告の視聴完了') }
           : { ok: false, message: pick('광고 시청 미완료','Ad not finished','広告の視聴未完了') };

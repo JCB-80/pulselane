@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MADHAND</string>
+    <string name="webview_retry">Check Android System WebView, then tap to retry</string>
+    <string name="settings_manual">Open Settings, Apps, MADHAND</string>
 </resources>

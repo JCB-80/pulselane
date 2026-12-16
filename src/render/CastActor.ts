@@ -1,3 +1,4 @@
+import {readAsset,withDeadline} from '../platform/limits.ts';
 import * as T from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {CAST} from '../config/cast.ts';
@@ -17,21 +18,19 @@ async function bytes(id:number){
     const source=document.createElement('script');
     const parts=window.madhandCastFiles??={};
     try{
-      await new Promise<void>((resolve,reject)=>{
+      await withDeadline(new Promise<void>((resolve,reject)=>{
         source.src=base+'.js';
         source.onload=()=>resolve();
         source.onerror=()=>reject(Error('Missing '+file));
         document.head.appendChild(source);
-      });
+      }),10000);
       const str=atob(parts[file]);
       const data=new Uint8Array(str.length);
       for(let i=0;i<str.length;i++)data[i]=str.charCodeAt(i);
       return data.buffer;
     }finally{delete parts[file];source.remove();}
   }
-  const r=await fetch(base+'.glb');
-  if(!r.ok)throw Error('Missing '+file);
-  return r.arrayBuffer();
+  return readAsset(base+'.glb',16*1024*1024);
 }
 
 function getModel(id:number){
@@ -41,7 +40,7 @@ function getModel(id:number){
     buffers.set(id,task);
     const remove=()=>{if(buffers.get(id)===task)buffers.delete(id)};
     task.then(()=>{
-      if(buffers.size>7)buffers.delete(buffers.keys().next().value!);
+      if(buffers.size>(document.documentElement.dataset.light?2:5))buffers.delete(buffers.keys().next().value!);
     },remove);
   }
   return task;

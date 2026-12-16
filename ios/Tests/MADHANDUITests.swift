@@ -67,9 +67,21 @@ final class MADHANDUITests: XCTestCase {
     @MainActor private func enter(_ mode: String) {
         continueAfterFailure = false
         app.launchEnvironment["MADHAND_SIM_TEST"] = mode
+        if mode == "tour" && !isDuo { app.launchEnvironment["MADHAND_SIM_STORE"] = "1" }
         if isDuo { app.launchEnvironment["MADHAND_DUO_CHECK"] = "1" }
         app.launch()
         if !isDuo { XCUIDevice.shared.orientation = .portrait }
+        if mode == "tour" && !isDuo {
+            let result = app.staticTexts["store-check"]
+            let expectation = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label == %@", "StoreKit passed"), object: result)
+            XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 40), .completed)
+            capture("store-receipt-restore")
+        }
+        let notice = button("Continue")
+        checkControl(notice)
+        capture("\(mode)-access")
+        notice.tap()
         let login = button("Sign in with Apple")
         checkControl(login)
         capture("\(mode)-login")

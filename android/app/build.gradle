@@ -4,12 +4,13 @@ plugins {
 
 android {
     namespace 'com.haman.neonbounce'
-    compileSdk 36
+    compileSdk = 37
+    buildFeatures { resValues = true }
 
     defaultConfig {
         applicationId 'com.haman.pulselane'
         minSdk 24
-        targetSdk 36
+        targetSdk = 37
         versionCode 256
         versionName '2.5.6'
     }
@@ -23,10 +24,7 @@ android {
             }
             def ksPath = System.getenv('PULSE_KEYSTORE_PATH') ?: props.getProperty('storeFile') ?: 'H:/내 드라이브/20.스크래핑/구글안티그레비티작업용/PlayConsole_Keys/pulselane-upload.jks'
             def ksFile = file(ksPath)
-            if (!ksFile.exists()) {
-                throw new GradleException("Release keystore not found: ${ksPath}")
-            }
-            storeFile ksFile
+            storeFile = ksFile
             storePassword System.getenv('PULSE_KEYSTORE_PASS') ?: props.getProperty('storePassword') ?: ''
             keyAlias System.getenv('PULSE_KEY_ALIAS') ?: props.getProperty('keyAlias') ?: 'pulselane-upload'
             keyPassword System.getenv('PULSE_KEY_PASS') ?: props.getProperty('keyPassword') ?: ''
@@ -49,9 +47,9 @@ android {
             shrinkResources false
             resValue 'string', 'admob_app_id', (System.getenv('PULSE_ADMOB_APP_ID') ?: 'ca-app-pub-2602397306322261~3059763129')
             resValue 'string', 'admob_banner_unit_id', (System.getenv('PULSE_ADMOB_BANNER_ID') ?: 'ca-app-pub-2602397306322261/9920684941')
-            if (signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()) {
-                signingConfig signingConfigs.release
-            }
+            // Let the release signing validation task reject a missing key.
+            // Lint and debug source checks must not require production credentials.
+            signingConfig = signingConfigs.release
         }
     }
 }

@@ -1,6 +1,10 @@
 import UIKit
 import WebKit
 import AVFoundation
+#if DEBUG && targetEnvironment(simulator)
+import StoreKit
+import StoreKitTest
+#endif
 
 final class GameViewController: UIViewController, WKNavigationDelegate {
     private var web: WKWebView!
@@ -65,6 +69,12 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(routeChanged(_:)),
                                                name: AVAudioSession.routeChangeNotification, object: audio)
         loadGame()
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["MADHAND_SIM_STORE"] == "1",
+           ProcessInfo.processInfo.environment["MADHAND_SIM_TEST"] == "tour" {
+            runStoreCheck()
+        }
+        #endif
     }
 
     private func configureGame(_ config: WKWebViewConfiguration) {
@@ -107,6 +117,11 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
                 source: "window.madhandRegion = '\(region)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         config.userContentController.add(LeagueBridge(), name: "madhandLeague")
+    }
+
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        web?.evaluateJavaScript("window.dispatchEvent(new Event('madhand-memory'))", completionHandler: nil)
     }
 
     @objc private func loadGame() {
@@ -211,6 +226,66 @@ private final class PlaybackProbe: NSObject, WKScriptMessageHandler {
             do { try data.write(to: url, options: .atomic) }
             catch { NSLog("Could not export test playback sample: %@", error.localizedDescription) }
         }
+    }
+}
+#endif
+
+#if DEBUG && targetEnvironment(simulator)
+extension GameViewController {
+    private func runStoreCheck() {
+        let result = UILabel()
+        result.accessibilityIdentifier = "store-check"
+        result.isAccessibilityElement = true
+        result.textColor = .white
+        result.backgroundColor = .black
+        result.frame = CGRect(x: 8, y: 72, width: 220, height: 30)
+        result.text = "StoreKit"
+        view.addSubview(result)
+        guard #available(iOS 17.0, *) else { result.text = "Unsupported"; return }
+        Task { @MainActor in
+            do {
+                try await Self.checkLocalStore()
+                result.text = "StoreKit passed"
+                DispatchQueue.main.asyncAfter(deadline: .now()+5) { result.removeFromSuperview() }
+            } catch {
+                result.text = "StoreKit failed"
+                NSLog("Local StoreKit test failed: %@", String(describing: error))
+            }
+        }
+    }
+
+    @available(iOS 17.0, *)
+    @MainActor private static func checkLocalStore() async throws {
+        enum Failure: Error { case configuration, receipt, verification, restoration }
+        guard let url = Bundle.main.url(forResource: "MADHAND", withExtension: "storekit", subdirectory: "Web")
+            else { throw Failure.configuration }
+        let session = try SKTestSession(contentsOf: url)
+        session.resetToDefaultState()
+        session.disableDialogs = true
+        session.clearTransactions()
+        defer { session.clearTransactions() }
+
+        let item = "nb_remove_ads_forever"
+        let gems = "nb_gems_200"
+        let permanent = try await session.buyProduct(identifier: item)
+        let consumable = try await session.buyProduct(identifier: gems)
+        for purchase in [permanent, consumable] {
+            guard let proof = await StoreKit.Transaction.latest(for: purchase.productID),
+                  case .verified(let verified) = proof, verified.id == purchase.id,
+                  verified.environment == .xcode, verified.revocationDate == nil,
+                  proof.jwsRepresentation.split(separator: ".").count == 3 else { throw Failure.verification }
+            await verified.finish()
+        }
+        guard let receipt = Bundle.main.appStoreReceiptURL,
+              !(try Data(contentsOf: receipt)).isEmpty else { throw Failure.receipt }
+        try await AppStore.sync()
+        var restored = Set<String>()
+        for await proof in StoreKit.Transaction.currentEntitlements {
+            guard case .verified(let purchase) = proof, purchase.environment == .xcode,
+                  purchase.revocationDate == nil else { throw Failure.verification }
+            restored.insert(purchase.productID)
+        }
+        guard restored == Set([item]) else { throw Failure.restoration }
     }
 }
 #endif

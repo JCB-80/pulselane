@@ -18,7 +18,10 @@ async function useTestAccount(page,league,existing) {
         json:restore?{ok:true,userId:'qa',nickname:'연주자',provider:'APPLE'}:{ok:false,error:'unavailable'}});
     });
   }
-  await page.addInitScript(value=>localStorage.setItem('madhand.session.v2',value),token);
+  await page.addInitScript(value=>{
+    localStorage.setItem('madhand.access.1','seen');
+    localStorage.setItem('madhand.session.v2',value);
+  },token);
 }
 // Seed pre-migration records directly without reintroducing a registration action.
 function legacyPlayer(db,name,now=Date.now()) {

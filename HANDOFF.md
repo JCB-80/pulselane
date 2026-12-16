@@ -110,3 +110,15 @@
 - PC에서 모의 공급자 6종과 서명 거부, 로컬 SQLite API, 닉네임·로그아웃, 계정별 저장과 복구, 25단계 보상·부활, 3개 언어 메뉴, iOS 호스트 이벤트, TypeScript와 iOS 프로젝트 및 Python 12개 사례를 확인했습니다. Android는 Java 소스 문법과 매니페스트만 확인했습니다.
 - 수동 확인 자료는 `F:/ChatGPT_Work/2026-10-28/madhand-antigravity-20261216/identity`에 있습니다. 소형 화면 글꼴과 여백 수정 후 Antigravity의 PNG 재검토에 추가 지적이 없었습니다.
 - 공급자 운영 키, 반환 주소와 서버 배포는 미확인입니다. 이번 변경으로 실계정 인증·Xcode·Codemagic·실기기·Duo 전환은 실행하지 않았습니다. Debug 시뮬레이터 계정 모의 검사는 실제 소셜 인증과 구분합니다. APK·AAB 빌드, main 병합과 배포는 보류합니다.
+
+## 2026-12-16 호환성 작업 중간 저장 및 Antigravity 인계
+
+- 원본 작업 경로는 `C:/Users/seo44/.codex/worktrees/madhand-cm-1215/pulselane`이고 GitHub 원격은 `JCB-80/pulselane`입니다. 이전 로그인 커밋은 `707ade4`이며 이 인계서가 포함된 커밋은 검증 중간본입니다. 현재 브랜치는 `codex/madhand-ios-simulator-20261215`입니다.
+- 사용자 요청에 따라 다음 편집 담당자는 Antigravity입니다. E 드라이브 새 프로젝트 `E:/antigravity_work/MADHAND-20261216-compat/pulselane`에서 별도 브랜치 `antigravity/madhand-compat-20261216`로 이어갑니다. 작업·산출물·임시 캐시를 E 드라이브에 둡니다. 다른 체크아웃과 같은 파일을 동시에 수정하지 않습니다.
+- Android API 37, AGP 9.1.1, Gradle 9.3.1 설정과 인셋, 접기·회전, 뒤로 가기, 앱 복귀, WebView 복구를 반영 중입니다. 기존 Android 앱 ID와 서명 경로를 유지합니다. `src/platform/NativeHost.ts`와 `resume.ts`가 두 플랫폼 공통 처리입니다. Android에서는 상점이 계속 표시되어야 합니다.
+- `src/ui/AccessNotice.ts`, `SignIn.ts`, `entrance.css`에 실제 접근 항목 첫 안내와 재시도·설정 이동을 추가했습니다. 번들 음원만 사용하므로 알림, 마이크, 미디어 읽기, 위치 등 사용하지 않는 위험 권한을 추가하지 않습니다. 최종 병합 매니페스트와 SDK 요구 사항은 재검사해야 합니다. Apple 로그인과 국가별 계정, 닉네임 필수 조건은 유지합니다.
+- iPad 대상과 방향, 메모리 경고, 음원·3D 로드 제한, StoreKit 시뮬레이터용 `ios/Tests/MADHAND.storekit` 및 Debug 전용 로컬 검증을 작성했습니다. 실제 구매·운영 영수증 검증을 완료한 상태가 아닙니다.
+- 저장 직전 통과한 검사는 TypeScript 무출력, `ios/Tests/{compat,lifecycle,resume}.cjs`, `tests/{profile-choice,menu-copy}.cjs`, `tests/{accounts,oauth-providers}.mjs`, `ios/Tests/project.py`, Git 공백 검사입니다. PC 웹에서 10개 크기의 안내와 로그인 화면을 캡처했습니다. 캡처 후 계속 버튼을 가운데 정렬했습니다. 테스트용 onStopCalibrate 대역이 없어 뒤로 가기 테스트 중 예외가 발생했습니다. 버튼 수정과 함께 대역을 보완해 재검증해야 하며 기존 캡처를 최종 통과로 사용하지 않습니다.
+- Android Lint는 원본과 분리된 `F:/ChatGPT_Work/2026-10-28/madhand-antigravity-20261216/compat/android-lint`의 소스 검사입니다. 첫 공용 대기열 시도는 시간 만료, 재요청 결과 확인 전에는 통과로 표시하지 마세요. APK, AAB, IPA 생성과 기기 설치는 보류합니다. 공용 대기열의 다른 작업 및 잠금은 손대지 않습니다.
+- 다음 우선순위는 Android 소스 검사와 UI 회귀 확인, iPad 아이콘·Safe Area 및 StoreKit의 실제 Xcode 컴파일 검증, 메모리 1.5GB 실측과 실패 판정, 네트워크·DB·광고·결제 예외 검사, 제조사 제약 검토, GPT와 독립 교차검사입니다. 현재 수동 Codemagic 설정은 iPhone·Duo 중심입니다. iPad·소형 기기 보강 및 Xcode Cloud 서명·Archive 확인 절차는 미완료입니다. 이전 Codemagic 실행은 이 커밋의 증거가 아닙니다. 무료 사용량과 권한, 서명, 실제 OAuth는 검증하지 못했습니다. 무오류·전 기종 호환을 단정하지 않습니다.
+- 로비·상점·게임 무대·계단에서 시작하는 3레일 등 승인한 디자인, 사용자 저장 기록, Android·iOS 분리 구조를 유지합니다. 실기기, APK·AAB 생성, 유료 실행, 인증 정보 추가, 권한 확대, main 병합, 외부 배포·스토어 업로드는 하지 않습니다. 공유 실행 지침은 `I:/Projects/AGENTS.md` 및 `I:/Projects/_shared/ai/RESOURCE_COORDINATION.md`입니다.

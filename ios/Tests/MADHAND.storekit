@@ -1,0 +1,57 @@
+{
+  "identifier": "CE189CE6-A076-4CAF-91AA-3EB36B2A82B4",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "55B66D38-E153-45F2-864A-30BFCA7EC83A",
+      "localizations": [
+        {
+          "description": "Remove banner ads",
+          "displayName": "Remove ads",
+          "locale": "en_US"
+        },
+        {
+          "description": "배너 광고를 숨깁니다",
+          "displayName": "광고 제거",
+          "locale": "ko_KR"
+        }
+      ],
+      "productID": "nb_remove_ads_forever",
+      "referenceName": "Ad-free",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "69A36AF0-3B27-469F-91B8-48C48A623F40",
+      "localizations": [
+        {
+          "description": "200 cosmetic gems",
+          "displayName": "200 gems",
+          "locale": "en_US"
+        },
+        {
+          "description": "꾸미기 상품용 젬",
+          "displayName": "젬 200개",
+          "locale": "ko_KR"
+        }
+      ],
+      "productID": "nb_gems_200",
+      "referenceName": "Gems 200",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

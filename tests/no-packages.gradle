@@ -1,0 +1,8 @@
+// Source-only Android regression. Reject packaging tasks before a task can execute.
+gradle.taskGraph.whenReady { graph ->
+    graph.allTasks.each { task ->
+        if (task.name ==~ /(?i)(assemble.*|bundle.*|package(?!.*Resources$).*|install.*|sign.*|.*Apk.*|.*Aab.*|syncWebAssets)/) {
+            throw new GradleException("Packaging excluded from this check: " + task.path)
+        }
+    }
+}

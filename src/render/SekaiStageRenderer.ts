@@ -1,3 +1,4 @@
+import {renderDensity} from '../platform/limits.ts';
 import type {Performance as CastPerformance} from './StageCast';
 import { drawLaserFan } from './ConcertLasers';
 import { TouringStack } from './TouringStack';
@@ -120,9 +121,9 @@ export class SekaiStageRenderer {
 
   resize(): void {
     const parent = this.canvas.parentElement;
-    this.width = parent ? parent.clientWidth : window.innerWidth;
-    this.height = parent ? parent.clientHeight : window.innerHeight;
-    this.dpr = Math.min(window.devicePixelRatio || 1, document.documentElement.dataset.light ? 1 : 2);
+    this.width = Math.max(1,parent ? parent.clientWidth : window.innerWidth);
+    this.height = Math.max(1,parent ? parent.clientHeight : window.innerHeight);
+    this.dpr = renderDensity(this.width,this.height,window.devicePixelRatio,!!document.documentElement.dataset.light);
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
