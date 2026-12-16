@@ -24,7 +24,7 @@ for(const cue of ['crazy-hand.mp3','god-hand.mp3']){
   copyFileSync(join(root,'public/sfx',cue),join(out,'sfx',cue));
 }
 mkdirSync(join(out,'art'),{recursive:true});
-for(const art of ['concert-sets','eclipse-arena','pulse-stage-lobby-v1','sunset-arena','touring-stack','track-sleeves','store-art','studio-art']){
+for(const art of ['concert-sets','eclipse-arena','pulse-stage-lobby-v1','sunset-arena','touring-stack','track-sleeves','store-art','studio-art','headliner','festival-pack','tour-posters']){
   copyFileSync(join(root,'public/art',art+'.png'),join(out,'art',art+'.png'));
 }
 // Read one character at a time on madhand://app. No local cross-file XHR.

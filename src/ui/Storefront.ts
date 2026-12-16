@@ -9,7 +9,7 @@ export const departments = [
   ['NOTES', 6, pick('노트 디자인', 'Note styles', 'ノーツ'), pick('색상과 모양', 'Colors and shapes', '色と形')],
   ['EFFECTS', 7, pick('무대 이펙트', 'Stage effects', '演出'), pick('날개와 빛기둥', 'Wings and light pillars', '翼と光の柱')],
   ['CAST', 0, pick('출연진', 'Cast', 'キャスト'), pick('캐릭터와 동작', 'Characters and moves', 'キャラとモーション')],
-  ['SOUNDS', 8, pick('키음', 'Hit sounds', '打鍵音'), pick('노트를 누를 때 나는 소리', 'Sounds for each tap', 'タップの音')],
+  ['SOUNDS', 8, pick('키음', 'Hit sounds', '打鍵音'), pick('노트를 누르는 소리', 'Sounds for each tap', 'タップの音')],
 ] as const;
 export type Department = typeof departments[number][0];
 
@@ -50,11 +50,15 @@ function item(p:IapProductSpec, save:Wallet, available:boolean, busy:boolean):st
   const amount = p.gems.toLocaleString();
   const units = pick('젬',' gems','ジェム');
   const gemLabel = amount+units+(bonus ? ' + '+amount+units : '');
+  const included = `<span class="mh-included">${icon('gem')} ${amount}${units} ${pick('포함','included','付き')}</span>`;
+  const details = p.kind==='CONCERT_PACK'
+    ? pick('우퍼 · 조명 · 이퀄라이저<br>금빛 불꽃 효과','Woofers, stage lights, EQ and gold fireworks','ウーファー・照明・イコライザー・金色の花火') + included
+    : p.kind==='REMOVE_ADS' ? included : copy.desc;
   return `<div class="nb-shop-row" data-kind="${p.kind}">
     ${productArt(art)}
     <div class="nb-shop-info">
       <div class="nb-shop-name"><span>${name}</span>${badge ? `<span class="nb-stage-tag">${badge}</span>` : ''}</div>
-      <div class="nb-shop-desc">${gem ? `<strong>${icon('gem')} ${amount}</strong>${bonus ? ` <b>+ ${amount}</b>` : ''}` : copy.desc}</div>
+      <div class="nb-shop-desc">${gem ? `<strong>${icon('gem')} ${amount}</strong>${bonus ? ` <b>+ ${amount}</b>` : ''}` : details}</div>
     </div>
     <button class="nb-btn nb-buy-pill" data-buy-iap="${p.sku}" aria-label="${name} ${gem ? gemLabel : ''} ${price}"
       ${owned || !available || busy ? 'disabled' : ''}>${price}</button>

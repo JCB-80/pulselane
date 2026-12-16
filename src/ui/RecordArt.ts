@@ -1,5 +1,5 @@
-import { GAME_NAME, LANG, pick } from '../i18n/i18n';
 import { icon } from './ConsoleControls';
+import { GAME_NAME, LANG, pick } from '../i18n/i18n';
 
 // Original letterforms. Keep the mark in one coordinate system from phone to wide displays.
 export function titleMark(): string {
@@ -12,7 +12,7 @@ export function titleMark(): string {
           <stop stop-color="#fff"/><stop offset=".44" stop-color="#effafe"/><stop offset="1" stop-color="#98c8e8"/>
         </linearGradient>
         <linearGradient id="mh-cherry" x2=".24" y2="1">
-          <stop stop-color="#ff9174"/><stop offset=".45" stop-color="#ff5263"/><stop offset="1" stop-color="#ed1756"/>
+          <stop stop-color="#ffcb6e"/><stop offset=".45" stop-color="#ff7130"/><stop offset="1" stop-color="#f52931"/>
         </linearGradient>
       </defs>
       <g transform="translate(24 8) skewX(-13)">
@@ -27,7 +27,7 @@ export function titleMark(): string {
           <path transform="translate(409)" d="${d}"/>
         </g>
         <path fill="#51f0ff" d="M0 86H199L194 91H0ZM206 86H223L218 91H201ZM230 86H247L242 91H225Z"/>
-        <path fill="#ff3667" d="M254 86H451L446 91H249Z"/>
+        <path fill="#ff5730" d="M254 86H451L446 91H249Z"/>
       </g>
     </svg>
     ${LANG==='en'?'':`<span class="mh-ko">${LANG==='ja'?'マッドハンド':GAME_NAME}</span>`}
@@ -35,24 +35,31 @@ export function titleMark(): string {
 }
 
 // All 25 covers share a single texture. Use the stable stage number, not the carousel index.
-export function jacket(stage:number, thumbnail=false): string {
+function coordinates(stage:number): string {
   const i = stage - 1;
-  const position = `--x:${(i % 5)*25}%;--y:${Math.floor(i / 5)*25}%`;
-  if (thumbnail) return `<span class="mh-thumb mh-art" aria-hidden="true" style="${position}"></span>`;
-  return `<div class="mh-sleeve" aria-hidden="true" style="${position}">
-    <div class="mh-record">
-      <div class="mh-vinyl"><i class="mh-art"></i></div>
-      <div class="mh-cover mh-art"><span>${icon('pulse')}</span></div>
-    </div>
-  </div>`;
+  return `--x:${(i % 5)*25}%;--y:${Math.floor(i / 5)*25}%`;
+}
+
+export function jacket(stage:number, thumbnail=false): string {
+  const name = thumbnail ? 'mh-thumb' : 'mh-sleeve';
+  return `<span class="${name} mh-art" data-stage="${stage}" aria-hidden="true" style="${coordinates(stage)}"></span>`;
+}
+
+export function stageBackdrop(stage:number): string {
+  return `<div class="mh-backdrop mh-art" aria-hidden="true" style="${coordinates(stage)}"></div>`;
 }
 
 // These choose profiles on the device. A provider name alone does not verify an account.
 export function profileChoices(first:boolean): string {
   const label = pick('이 기기의 프로필 선택','Choose a profile on this device','端末のプロフィールを選択');
   const providers = [['GOOGLE','Google'],['KAKAO',LANG==='ko' ? '카카오' : 'Kakao'],['APPLE','Apple']];
-  return `<div class="mh-profiles" role="group" aria-label="${label}">
-    <span>${label}</span>
+  const choices = `<div class="mh-profiles" role="group" aria-label="${label}">
+    ${first ? '' : `<span>${label}</span>`}
     ${providers.map(([provider,name])=>`<button class="nb-btn" ${first?'data-first-login':'data-prov'}="${provider}">${name}</button>`).join('')}
   </div>`;
+  if (!first) return choices;
+  return `<details class="mh-profile-chooser">
+    <summary class="nb-btn">${icon('user')} ${label} ${icon('next')}</summary>
+    ${choices}
+  </details>`;
 }

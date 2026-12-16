@@ -1,4 +1,5 @@
-import { jacket, profileChoices, titleMark } from './RecordArt';
+import { bindSongPicker } from './SongPicker';
+import { jacket, profileChoices, stageBackdrop, titleMark } from './RecordArt';
 import { catalog, departmentLinks, departments, type Department, type Shelf } from './Storefront';
 import entranceStyles from './entrance.css?raw';
 import storeStyles from './boutique.css?raw';
@@ -91,6 +92,7 @@ export class MobileHudOverlay {
   private buying = false;
   private choosingProfile = false;
   private fromShop = false;
+  private shopReturn?: {tab: Department; top: number; expanded: boolean};
   private decorTab: Department = 'DECORS';
   private shopNotice = '';
   private judgeTimer = 0;
@@ -573,7 +575,7 @@ export class MobileHudOverlay {
       {
         id: 'STAGE_TOUR',
         label: pick('투어', 'Tour', 'ツアー'),
-        desc: pick('ST.01–20 · 한 곡을 깨면 다음 곡이 열려요', 'ST.01–20 · Clear a song to open the next stage', 'ST.01–20 · クリアして次のステージへ'),
+        desc: pick('완주하면 다음 곡이 열려요', 'Finish a track to unlock the next', 'クリアして次の曲へ'),
       },
       {
         id: 'HARDCORE',
@@ -585,7 +587,7 @@ export class MobileHudOverlay {
       {
         id: 'GHOST_RACE',
         label: pick('고스트', 'Ghost', 'ゴースト'),
-        desc: pick('개인 기록을 기준으로 페이스 비교 · 최소 12,000점', 'Compare your pace with your best or 12,000 points', '自己ベストとペース比較 · 最低12,000点'),
+        desc: pick('내 기록과 대결 · 최소 12,000점', 'Race your best · 12,000 point minimum', '自己ベストに挑戦 · 最低12,000点'),
       },
       {
         id: 'OVERDRIVE_ENDLESS',
@@ -611,7 +613,7 @@ export class MobileHudOverlay {
           aria-label="ST.${stg} ${t.title}, ${t.bpm} BPM, ${unlocked ? t.difficulty + (best ? ', '+best.toLocaleString() : '') :
             pick(`ST.${prevStg} 클리어 시 해금`, `Clear ST.${prevStg}`, `ST.${prevStg}クリアで解放`)}" aria-pressed="${!!sel}">
           ${jacket(t.stageNo,true)}
-          <span class="nb-album-top">${stg}${tourneyBadge || (unlocked?'':icon('lock'))}</span>
+          <span class="nb-album-top"><b>${stg}</b>${tourneyBadge || (unlocked?'':icon('lock'))}</span>
         </button>
       `;
     }).join('');
@@ -631,6 +633,7 @@ export class MobileHudOverlay {
     const title = PROFILE_TITLE_CATALOG.find(t => t.id === save.equippedTitle && t.id !== 'none');
     const st = String(selTrack.stageNo).padStart(2, '0');
     this.lobbyEl.innerHTML = `
+      ${stageBackdrop(selTrack.stageNo)}
       <div class="nb-console-top">
         <div class="nb-brand-wrap">
           ${wordmark()}
@@ -645,7 +648,7 @@ export class MobileHudOverlay {
           <button class="nb-btn" id="nb-gem-pill">${icon('gem')}<span data-wallet>${save.gems.toLocaleString()}</span></button>
           <button class="nb-btn" id="nb-settings-btn" aria-label="${pick('설정','Settings','設定')}">${icon('settings')}</button>
         </div>
-        <div class="mh-status-row">
+        <div class="mh-status-row${srv ? ' mh-ranked' : ''}">
           <button class="nb-btn nb-ranking-key" id="nb-server-rank-banner" ${srv?'data-server-online':''}>
             ${srv?insignia(srv.tier,'lobby'):icon('trophy')}
             <span class="nb-ranking-title">
@@ -695,9 +698,8 @@ export class MobileHudOverlay {
         </div>
       </div>
     `;
-    if(this.activeModal==='NONE'&&save.showCast){
-      const badge=this.lobbyEl.querySelector('#nb-server-rank-banner');
-      if(badge&&!srv)portrait(badge,save.hero,['hello','idle','step'],'nb-cast-mini');
+    if (this.activeModal === 'NONE' && save.showCast && !srv) {
+      portrait(this.lobbyEl.querySelector('#nb-auth-btn'), save.hero, ['hello','idle','step'], 'nb-cast-mini');
     }
     const account = this.lobbyEl.querySelector<HTMLElement>('#nb-auth-btn span')!;
     account.textContent = profile.nickname.replace(/^GUEST-(\d+)$/, pick('게스트 $1','Guest $1','ゲスト $1'));
@@ -707,16 +709,27 @@ export class MobileHudOverlay {
     const selCard = this.lobbyEl.querySelector<HTMLElement>('.nb-album-card.selected');
     selCard?.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
 
-    this.lobbyEl.querySelector('#nb-prev-stage')!.addEventListener('click', () => {
-      const prev = tracks[(selIdx - 1 + tracks.length) % tracks.length];
-      this.selectedTrackId = prev.id;
+    const changeSong = (step: -1 | 1, focus?: string) => {
+      if (this.activeModal !== 'NONE' || this.lobbyEl.inert) return;
+      this.selectedTrackId = tracks[(selIdx + step + tracks.length) % tracks.length].id;
       this.renderLobby(false);
+      if (focus) this.lobbyEl.querySelector<HTMLButtonElement>(focus)?.focus({preventScroll:true});
+    };
+    const poster = this.lobbyEl.querySelector<HTMLElement>('.nb-center-hero')!;
+    bindSongPicker(poster, step => {
+      this.cb.onPressControl(false);
+      changeSong(step);
     });
-    this.lobbyEl.querySelector('#nb-next-stage')!.addEventListener('click', () => {
-      const next = tracks[(selIdx + 1) % tracks.length];
-      this.selectedTrackId = next.id;
-      this.renderLobby(false);
-    });
+    for (const step of [-1, 1] as const) {
+      const key = step < 0 ? '#nb-prev-stage' : '#nb-next-stage';
+      const arrow = this.lobbyEl.querySelector<HTMLButtonElement>(key)!;
+      arrow.addEventListener('click', e => changeSong(step, e.detail === 0 ? key : undefined));
+      arrow.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        changeSong(e.key === 'ArrowRight' ? 1 : -1, key);
+      });
+    }
 
     this.lobbyEl.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -887,6 +900,10 @@ export class MobileHudOverlay {
     shop.querySelector<HTMLElement>('.mh-notice')!.textContent = message;
     for (const [tab] of departments) {
       shop.querySelector(`[data-department="${tab}"]`)?.addEventListener('click', () => {
+        this.shopReturn = {
+          tab, top: shop.querySelector('.nb-menu-body')!.scrollTop,
+          expanded: !!shop.querySelector('.nb-offers[open]'),
+        };
         this.decorTab = tab;
         this.shopNotice = '';
         this.openModal('SKIN');
@@ -991,6 +1008,7 @@ export class MobileHudOverlay {
   }
 
   private closeModal(): void {
+    this.shopReturn = undefined;
     window.clearTimeout(this.rankTimer);
     if (this.activeModal === 'SETTINGS') this.cb.onStopCalibrate();
     this.activeModal = 'NONE';
@@ -1116,8 +1134,15 @@ export class MobileHudOverlay {
       </div>
     `;
     this.modalEl.querySelector('#mh-back-store')?.addEventListener('click', () => {
+      const previous = this.shopReturn;
       this.shopNotice = '';
       this.openModal('SHOP');
+      this.shopReturn = undefined;
+      if (previous) {
+        if (previous.expanded) this.modalEl.querySelector('.nb-offers')?.setAttribute('open','');
+        this.modalEl.querySelector('.nb-menu-body')!.scrollTop = previous.top;
+        this.modalEl.querySelector<HTMLButtonElement>(`[data-department="${previous.tab}"]`)?.focus({preventScroll:true});
+      }
     });
     this.modalEl.querySelector('#nb-close-studio')!.addEventListener('click', () => this.closeModal());
     this.modalEl.querySelector('#nb-dtab-decors')!.addEventListener('click', () => {
@@ -1327,7 +1352,8 @@ export class MobileHudOverlay {
         statusEl.textContent = pick('프로필 확인 중…', 'Checking profile…', 'プロフィールを確認中…');
         keys.forEach(key => key.disabled = true);
         try {
-          if (await this.auth.signInWithProvider(prov)) enter();
+          const current = () => btn.isConnected && !this.loginEl.classList.contains('nb-hidden');
+          if (await this.auth.signInWithProvider(prov,current) && current()) enter();
           else statusEl.textContent = pick('프로필 선택을 취소했어요.', 'Selection cancelled.', '選択をキャンセルしました。');
         } catch {
           statusEl.textContent = pick('프로필을 열지 못했어요. 다시 선택해 주세요.', 'Try selecting the profile again.', 'もう一度選択してください。');

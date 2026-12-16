@@ -28,7 +28,7 @@ if (!language) {
   const {practiceControls}=require('../src/ui/PracticeControls.ts');
   const {failureHint}=require('../src/gameplay/InputFeedback.ts');
   const {BUILTIN_TRACKS,SEASON_PASS_TIERS}=require('../src/config/gameConfig.ts');
-  const {titleMark,jacket,profileChoices}=require('../src/ui/RecordArt.ts');
+  const {titleMark,jacket,profileChoices,stageBackdrop}=require('../src/ui/RecordArt.ts');
   const {catalog,departmentLinks}=require('../src/ui/Storefront.ts');
   const {IAP_PRODUCTS}=require('../src/config/gameConfig.ts');
   const fresh={firstGemPurchaseDone:false,adFreePass:false,seasonPassPremium:false};
@@ -57,6 +57,13 @@ if (!language) {
   assert.equal(new Set(covers).size,25);
   assert.equal(covers[0],'--x:0%;--y:0%');
   assert.equal(covers[24],'--x:100%;--y:100%');
+  for (const track of BUILTIN_TRACKS) {
+    const id=track.stageNo;
+    assert.equal(stageBackdrop(id).match(/style="([^"]+)"/)[1],covers[id-1]);
+    for(const thumb of [false,true]) assert.ok(jacket(id,thumb).includes('data-stage="'+id+'"'));
+  }
+  assert.match(profileChoices(true),/<summary class="nb-btn">/);
+  assert.doesNotMatch(profileChoices(false),/<summary/);
   assert.match(titleMark(),/class="mh-logo"/);
   if(language==='ja')assert.match(titleMark(),/マッドハンド/);
   assert.equal((profileChoices(true).match(/data-first-login=/g)||[]).length,3);
